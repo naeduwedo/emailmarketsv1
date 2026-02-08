@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"aidecms/config"
+	"github.com/clarkzhu2020/aidecms/config"
 )
 
 // HealthChecker 邮件服务器健康检查器

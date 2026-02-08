@@ -2,9 +2,8 @@ package coinbase
 
 import (
 	"log"
-	"os"
 
-	"github.com/dgrijalva/jwt-go"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 // Config Coinbase配置

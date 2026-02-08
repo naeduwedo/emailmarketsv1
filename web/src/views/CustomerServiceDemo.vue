@@ -8,7 +8,7 @@
     <div class="demo-layout">
       <!-- 聊天窗口 -->
       <div class="demo-chat">
-        <CustomerServiceChat @close="showChat = false" />
+        <CustomerServiceChat />
       </div>
 
       <!-- 控制面板 -->
@@ -47,7 +47,7 @@
               <div class="stat-label">消息数</div>
             </div>
             <div class="stat-card">
-              <div class="stat-value">{{ (css.avgConfidence * 100).toFixed(0) }}%</div>
+              <div class="stat-value">{{ (Number(css.avgConfidence) * 100).toFixed(0) }}%</div>
               <div class="stat-label">平均置信度</div>
             </div>
           </div>

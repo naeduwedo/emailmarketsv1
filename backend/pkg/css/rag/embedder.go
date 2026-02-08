@@ -25,13 +25,23 @@ func (e *Embedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	hlog.CtxInfof(ctx, "[Embedder] Embedding text (length: %d)", len(text))
 
 	// 调用AI嵌入接口
-	resp, err := e.aiClient.Embedding(ctx, text)
+	embeddings, err := e.aiClient.CreateEmbedding(ctx, []string{text})
 	if err != nil {
 		hlog.CtxErrorf(ctx, "[Embedder] Failed to generate embedding: %v", err)
 		return nil, fmt.Errorf("embedding failed: %w", err)
 	}
 
-	return resp.Embedding, nil
+	if len(embeddings) == 0 {
+		return nil, fmt.Errorf("no embedding returned")
+	}
+
+	// 转换为 float32
+	result := make([]float32, len(embeddings[0]))
+	for i, v := range embeddings[0] {
+		result[i] = float32(v)
+	}
+
+	return result, nil
 }
 
 // EmbedBatch 批量向量化

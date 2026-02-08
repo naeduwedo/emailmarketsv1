@@ -223,7 +223,7 @@ func (c *MailController) GetMailConfig(ctx context.Context, hCtx *app.RequestCon
 		"encryption": config.Encryption,
 		"from_name":  config.FromName,
 		"from_email": config.FromEmail,
-		"username":   maskString(config.Username),
+		"username":   hideCredentials(config.Username),
 	}
 
 	hCtx.JSON(http.StatusOK, map[string]interface{}{
@@ -344,8 +344,8 @@ func (c *MailController) validateConnection() error {
 	return nil
 }
 
-// maskString 掩码字符串，隐藏敏感信息
-func maskString(s string) string {
+// hideCredentials 掩码字符串，隐藏敏感信息
+func hideCredentials(s string) string {
 	if len(s) <= 3 {
 		return "***"
 	}

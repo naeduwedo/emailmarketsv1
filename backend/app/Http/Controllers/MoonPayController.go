@@ -87,10 +87,6 @@ func (c *MoonPayController) CreateTransaction(ctx context.Context, hCtx *app.Req
 		externalID = fmt.Sprintf("AIDECMS-%d", userID)
 	}
 
-	// 获取MoonPay客户端配置
-	client := moonpay.GetClient()
-	config := client.GetConfig()
-
 	// 调用MoonPay服务创建交易
 	transactionService := moonpay.NewTransactionService()
 	transactionReq := &moonpay.CreateTransactionRequest{
@@ -226,9 +222,9 @@ func (c *MoonPayController) GetTransaction(ctx context.Context, hCtx *app.Reques
 func (c *MoonPayController) ListTransactions(ctx context.Context, hCtx *app.RequestContext) {
 	db := database.GetDB()
 
-	status := string(hCtx.Query("status"))
-	page, _ := strconv.Atoi(hCtx.Query("page", "1"))
-	limit, _ := strconv.Atoi(hCtx.Query("limit", "20"))
+	status := hCtx.Query("status")
+	page, _ := strconv.Atoi(hCtx.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(hCtx.DefaultQuery("limit", "20"))
 
 	if page < 1 {
 		page = 1

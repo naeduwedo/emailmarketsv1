@@ -136,7 +136,7 @@ func (c *Client) GenerateAuthHeaders(method, endpoint string, body []byte) map[s
 // GetServerTime 获取服务器时间
 func (c *Client) GetServerTime() (int64, error) {
 	endpoint := "/api/v1/timestamp"
-	body, err := c.httpClient.Get(endpoint, nil)
+	body, err := c.httpClient.Get(endpoint, false)
 	if err != nil {
 		return 0, fmt.Errorf("failed to get server time: %w", err)
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"aidecms/config"
+	"github.com/clarkzhu2020/aidecms/config"
 )
 
 // MultiMailService 多邮件服务器服务

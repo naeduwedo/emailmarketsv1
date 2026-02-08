@@ -11,6 +11,11 @@ import (
 	"time"
 
 	"github.com/clarkzhu2020/aidecms/pkg/config"
+	"github.com/clarkzhu2020/aidecms/pkg/coinbase"
+	"github.com/clarkzhu2020/aidecms/pkg/kucoin"
+	"github.com/clarkzhu2020/aidecms/pkg/moonpay"
+	"github.com/clarkzhu2020/aidecms/pkg/paypal"
+	"github.com/clarkzhu2020/aidecms/pkg/stripe"
 	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/clarkzhu2020/aidecms/pkg/log"
 	"github.com/clarkzhu2020/aidecms/pkg/redis"
@@ -350,31 +355,69 @@ func (app *Application) initRedis() {
 
 // initPayPal 初始化PayPal支付服务
 func (app *Application) initPayPal() {
-	if err := config.InitPayPal(); err != nil {
-		hlog.Warnf("Failed to initialize PayPal: %v", err)
+	clientID := config.GetEnv("PAYPAL_CLIENT_ID", "")
+	clientSecret := config.GetEnv("PAYPAL_CLIENT_SECRET", "")
+	isSandbox := config.GetEnvBool("PAYPAL_SANDBOX", true)
+
+	if clientID != "" && clientSecret != "" {
+		if err := paypal.Init(clientID, clientSecret, isSandbox); err != nil {
+			hlog.Warnf("Failed to initialize PayPal: %v", err)
+		}
 	}
 }
 
 // initStripe 初始化Stripe支付服务
 func (app *Application) initStripe() {
-	if err := config.InitStripe(); err != nil {
-		hlog.Warnf("Failed to initialize Stripe: %v", err)
+	secretKey := config.GetEnv("STRIPE_SECRET_KEY", "")
+	webhookSecret := config.GetEnv("STRIPE_WEBHOOK_SECRET", "")
+	isTest := config.GetEnvBool("STRIPE_TEST_MODE", true)
+
+	if secretKey != "" {
+		if err := stripe.Init(secretKey, webhookSecret, isTest); err != nil {
+			hlog.Warnf("Failed to initialize Stripe: %v", err)
+		}
 	}
 }
 
 // initMoonPay 初始化MoonPay支付服务
 func (app *Application) initMoonPay() {
-	config.InitMoonPay()
+	apiKey := config.GetEnv("MOONPAY_API_KEY", "")
+	secretKey := config.GetEnv("MOONPAY_SECRET_KEY", "")
+	webhookKey := config.GetEnv("MOONPAY_WEBHOOK_KEY", "")
+	isSandbox := config.GetEnvBool("MOONPAY_SANDBOX", true)
+
+	if apiKey != "" && secretKey != "" {
+		if err := moonpay.Init(apiKey, secretKey, webhookKey, isSandbox); err != nil {
+			hlog.Warnf("Failed to initialize MoonPay: %v", err)
+		}
+	}
 }
 
 // initCoinbase 初始化Coinbase支付和交易服务
 func (app *Application) initCoinbase() {
-	config.InitCoinbase()
+	apiKey := config.GetEnv("COINBASE_API_KEY", "")
+	apiSecret := config.GetEnv("COINBASE_API_SECRET", "")
+	webhookKey := config.GetEnv("COINBASE_WEBHOOK_KEY", "")
+	accountID := config.GetEnv("COINBASE_ACCOUNT_ID", "")
+	isSandbox := config.GetEnvBool("COINBASE_SANDBOX", true)
+
+	if apiKey != "" && apiSecret != "" {
+		if err := coinbase.Init(apiKey, apiSecret, webhookKey, accountID, isSandbox); err != nil {
+			hlog.Warnf("Failed to initialize Coinbase: %v", err)
+		}
+	}
 }
 
 // initKuCoin 初始化KuCoin交易服务
 func (app *Application) initKuCoin() {
-	if err := config.InitKuCoin(); err != nil {
-		hlog.Warnf("Failed to initialize KuCoin: %v", err)
+	apiKey := config.GetEnv("KUCOIN_API_KEY", "")
+	apiSecret := config.GetEnv("KUCOIN_API_SECRET", "")
+	passphrase := config.GetEnv("KUCOIN_API_PASSPHRASE", "")
+	isSandbox := config.GetEnvBool("KUCOIN_SANDBOX", true)
+
+	if apiKey != "" && apiSecret != "" && passphrase != "" {
+		if err := kucoin.Init(apiKey, apiSecret, passphrase, isSandbox); err != nil {
+			hlog.Warnf("Failed to initialize KuCoin: %v", err)
+		}
 	}
 }

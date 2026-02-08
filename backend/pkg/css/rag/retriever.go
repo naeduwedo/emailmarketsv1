@@ -77,14 +77,27 @@ func (r *Retriever) Search(ctx context.Context, query string, topK int) ([]Docum
 	}
 
 	// 4. 结果融合和重排序
-	docs := r.mergeResults(vectorResults, keywordResults, topK)
+	docs := r.mergeResults(vectorResults, r.convertKbResults(keywordResults), topK)
 
 	hlog.CtxInfof(ctx, "[RAG] Found %d documents", len(docs))
 	return docs, nil
 }
 
 // mergeResults 融合向量检索和关键词检索结果
-func (r *Retriever) mergeResults(vectorResults, keywordResults []SearchResult, topK int) []Document {
+func (r *Retriever) mergeResults(vectorResults []VectorSearchResult, keywordResults []SearchResult, topK int) []Document {
+	// 将 VectorSearchResult 转换为 SearchResult 格式用于合并
+	convertedVectorResults := make([]SearchResult, len(vectorResults))
+	for i, v := range vectorResults {
+		convertedVectorResults[i] = SearchResult{
+			DocumentID: v.DocumentID,
+			Score:      v.Score,
+		}
+	}
+	return r.mergeSearchResults(convertedVectorResults, keywordResults, topK)
+}
+
+// mergeSearchResults 融合两个搜索结果
+func (r *Retriever) mergeSearchResults(vectorResults, keywordResults []SearchResult, topK int) []Document {
 	// 创建评分map，避免重复
 	scores := make(map[string]float64)
 
@@ -138,6 +151,19 @@ func sortDocumentsByRelevance(docs []Document) {
 			}
 		}
 	}
+}
+
+// convertKbResults 转换 kb.SearchResult 到 rag.SearchResult
+func (r *Retriever) convertKbResults(kbResults []kb.SearchResult) []SearchResult {
+	results := make([]SearchResult, len(kbResults))
+	for i, kbResult := range kbResults {
+		results[i] = SearchResult{
+			DocumentID: kbResult.DocumentID,
+			Title:      kbResult.Title,
+			Score:      kbResult.Score,
+		}
+	}
+	return results
 }
 
 // GetRetrieverStats 获取检索器统计信息

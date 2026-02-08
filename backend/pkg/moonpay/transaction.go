@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/url"
-	"time"
 )
 
 // CreateTransactionRequest 创建交易请求

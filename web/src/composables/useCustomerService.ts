@@ -4,7 +4,7 @@
  * 提供客服系统的完整功能封装
  */
 
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 
 // 类型定义
 export interface CSSMessage {
@@ -392,10 +392,10 @@ export function useCustomerService(config: CSSConfig = {}) {
 
   const messageCount = computed(() => messages.value.length)
 
-  const avgConfidence = computed(() => {
-    const assistantMessages = messages.value.filter(m => m.role === 'assistant' && m.confidence !== undefined)
+  const avgConfidence = computed<number>(() => {
+    const assistantMessages = messages.value.filter((m: CSSMessage) => m.role === 'assistant' && m.confidence !== undefined)
     if (assistantMessages.length === 0) return 0
-    const sum = assistantMessages.reduce((acc, m) => acc + (m.confidence || 0), 0)
+    const sum = assistantMessages.reduce((acc: number, m: CSSMessage) => acc + (m.confidence || 0), 0)
     return sum / assistantMessages.length
   })
 
@@ -484,7 +484,7 @@ export class CustomerService {
    * 发送消息
    */
   send(question: string): Promise<CSSMessage> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve: (value: CSSMessage) => void, reject: (reason?: any) => void) => {
       fetch(`${this.config.httpUrl}/question`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

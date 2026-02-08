@@ -140,18 +140,18 @@ func (s *Service) IncrementChunkCount(ctx context.Context, id string) error {
 }
 
 // FullTextSearch 全文搜索
-func (s *Service) FullTextSearch(ctx context.Context, query string, limit int) ([]SearchResult, error) {
+func (s *Service) FullTextSearch(ctx context.Context, queryStr string, limit int) ([]SearchResult, error) {
 	var results []SearchResult
 
 	// 使用LIKE进行模糊搜索
-	query := s.db.WithContext(ctx).Table("kb_documents").
+	db := s.db.WithContext(ctx).Table("kb_documents").
 		Select("id as document_id, title, ? as score", "1.0").
-		Where("title LIKE ? OR content LIKE ?", "%"+query+"%", "%"+query+"%").
+		Where("title LIKE ? OR content LIKE ?", "%"+queryStr+"%", "%"+queryStr+"%").
 		Where("status = ?", "indexed").
 		Order("created_at desc").
 		Limit(limit)
 
-	if err := query.Scan(&results).Error; err != nil {
+	if err := db.Scan(&results).Error; err != nil {
 		hlog.CtxErrorf(ctx, "[KB] Full-text search failed: %v", err)
 		return nil, fmt.Errorf("full-text search failed: %w", err)
 	}

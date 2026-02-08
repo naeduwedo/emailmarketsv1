@@ -109,10 +109,18 @@ func (e *CSSEngine) ProcessQuestion(ctx context.Context, sessionID, question str
 	aiAnswer, err := e.callAI(ctx, prompt)
 	if err != nil {
 		hlog.CtxErrorf(ctx, "[CSS] AI generation failed: %v", err)
-		
+
 		// AI调用失败，尝试转人工
 		if e.config.TransferOnLowConfidence {
-			return e.transferToHuman(ctx, session, "ai_failed", "AI服务暂时不可用，已为您转接人工客服")
+			transferErr := e.transferToHuman(ctx, session, "ai_failed", "AI服务暂时不可用，已为您转接人工客服")
+			if transferErr != nil {
+				hlog.CtxErrorf(ctx, "[CSS] Transfer to human failed: %v", transferErr)
+			}
+			return &Answer{
+				Content:   "AI服务暂时不可用，已为您转接人工客服",
+				Confidence: 0.0,
+				TransferTo: strPtr("agent"),
+			}, nil
 		}
 		return nil, fmt.Errorf("ai generation failed: %w", err)
 	}

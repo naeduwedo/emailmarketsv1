@@ -2,7 +2,6 @@ package moonpay
 
 import (
 	"log"
-	"os"
 )
 
 // Config MoonPay配置

@@ -1,7 +1,7 @@
 package config
 
 import (
-	"aidecms/pkg/kucoin"
+	"github.com/clarkzhu2020/aidecms/pkg/kucoin"
 	"os"
 	"strconv"
 )

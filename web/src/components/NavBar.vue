@@ -29,7 +29,28 @@
           <router-link to="/customer-service-demo" @click="mobileMenuOpen = false" class="customer-service-link">
             💬 智能客服
           </router-link>
-          <a href="https://github.com/clarkzhu2020/aidecms" target="_blank" class="btn-primary">
+          
+          <!-- User Authentication Links -->
+          <template v-if="userStore.isAuthenticated">
+            <router-link to="/profile" @click="mobileMenuOpen = false" class="user-profile-link">
+              <img :src="userStore.currentUser?.avatar || defaultAvatar" alt="Avatar" class="avatar" />
+              <span>{{ userStore.currentUser?.displayName || userStore.currentUser?.email }}</span>
+            </router-link>
+            <button @click="handleLogout" class="btn-logout">
+              退出登录
+            </button>
+          </template>
+          
+          <template v-else>
+            <router-link to="/login" @click="mobileMenuOpen = false" class="btn-secondary">
+              登录
+            </router-link>
+            <router-link to="/register" @click="mobileMenuOpen = false" class="btn-primary">
+              注册
+            </router-link>
+          </template>
+          
+          <a href="https://github.com/clarkzhu2020/aidecms" target="_blank" class="btn-outline">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
             </svg>
@@ -43,12 +64,23 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/user'
 
+const router = useRouter()
+const userStore = useUserStore()
 const scrolled = ref(false)
 const mobileMenuOpen = ref(false)
 
+const defaultAvatar = '/api/placeholder/32/32'
+
 const handleScroll = () => {
   scrolled.value = window.scrollY > 50
+}
+
+const handleLogout = () => {
+  userStore.logout()
+  router.push('/')
 }
 
 onMounted(() => {
@@ -120,7 +152,7 @@ onUnmounted(() => {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 2rem;
+  gap: 1.5rem;
 }
 
 .nav-links a {
@@ -131,11 +163,11 @@ onUnmounted(() => {
   position: relative;
 }
 
-.nav-links a:not(.btn-primary):hover {
+.nav-links a:not(.btn-primary):not(.user-profile-link):hover {
   color: var(--primary-color);
 }
 
-.nav-links a:not(.btn-primary)::after {
+.nav-links a:not(.btn-primary):not(.user-profile-link)::after {
   content: '';
   position: absolute;
   bottom: -5px;
@@ -147,8 +179,8 @@ onUnmounted(() => {
   transition: transform 0.3s ease;
 }
 
-.nav-links a:not(.btn-primary):hover::after,
-.nav-links a.router-link-active:not(.btn-primary)::after {
+.nav-links a:not(.btn-primary):not(.user-profile-link):hover::after,
+.nav-links a.router-link-active:not(.btn-primary):not(.user-profile-link)::after {
   transform: scaleX(1);
 }
 
@@ -163,6 +195,48 @@ onUnmounted(() => {
   font-weight: 600;
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
   transition: all 0.3s ease;
+}
+
+.btn-secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--text-dark) !important;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  border: 1px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.btn-outline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--text-dark) !important;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  border: 1px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.btn-logout {
+  background: transparent;
+  color: var(--text-light);
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.btn-logout:hover {
+  color: var(--danger-color, #e74c3c);
+  background: rgba(231, 76, 60, 0.1);
 }
 
 .btn-primary::after {
@@ -181,6 +255,30 @@ onUnmounted(() => {
 .btn-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.user-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  background: rgba(102, 126, 234, 0.1);
+  color: var(--primary-color) !important;
+  text-decoration: none;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.user-profile-link:hover {
+  background: rgba(102, 126, 234, 0.2);
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 @media (max-width: 768px) {

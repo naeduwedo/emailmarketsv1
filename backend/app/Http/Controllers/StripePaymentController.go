@@ -8,9 +8,10 @@ import (
 
 	"github.com/clarkzhu2020/aidecms/internal/app/models"
 	"github.com/clarkzhu2020/aidecms/pkg/database"
-	"github.com/clarkzhu2020/aidecms/pkg/stripe"
+	stripeWrapper "github.com/clarkzhu2020/aidecms/pkg/stripe"
 	"github.com/clarkzhu2020/aidecms/pkg/response"
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/stripe/stripe-go/v84"
 )
 
 // StripePaymentController Stripe支付控制器
@@ -52,7 +53,7 @@ func (c *StripePaymentController) CreatePaymentIntent(ctx context.Context, hCtx 
 	}
 
 	// 检查Stripe客户端是否初始化
-	if !stripe.IsInitialized() {
+	if !stripeWrapper.IsInitialized() {
 		response.ServerError(hCtx, "Stripe service not configured")
 		return
 	}
@@ -64,28 +65,31 @@ func (c *StripePaymentController) CreatePaymentIntent(ctx context.Context, hCtx 
 		userIDPtr = &uid
 	}
 
+	// 创建Stripe服务
+	paymentService := stripeWrapper.NewPaymentService()
+
 	// 创建客户（如果提供了邮箱）
 	var customerID string
 	if req.CustomerEmail != "" {
-		customerReq := &stripe.CreateCustomerRequest{
+		customerReq := &stripeWrapper.CreateCustomerRequest{
 			Email:       req.CustomerEmail,
 			Description: "Customer from AideCMS",
 		}
-		customer, err := stripe.NewPaymentService().CreateCustomer(ctx, customerReq)
+		customer, err := paymentService.CreateCustomer(ctx, customerReq)
 		if err == nil {
 			customerID = customer.ID
 		}
 	}
 
 	// 调用Stripe服务创建支付意图
-	intentReq := &stripe.CreatePaymentIntentRequest{
-		Amount:           req.Amount,
-		Currency:         req.Currency,
-		CustomerID:       customerID,
-		Description:      req.Description,
-		ReceiptEmail:     req.CustomerEmail,
+	intentReq := &stripeWrapper.CreatePaymentIntentRequest{
+		Amount:            req.Amount,
+		Currency:          req.Currency,
+		CustomerID:        customerID,
+		Description:       req.Description,
+		ReceiptEmail:      req.CustomerEmail,
 		PaymentMethodTypes: req.PaymentMethodTypes,
-		Metadata:         req.Metadata,
+		Metadata:          req.Metadata,
 	}
 
 	// 添加订单ID到元数据
@@ -94,7 +98,7 @@ func (c *StripePaymentController) CreatePaymentIntent(ctx context.Context, hCtx 
 	}
 	intentReq.Metadata["order_id"] = req.OrderID
 
-	intent, err := stripe.NewPaymentService().CreatePaymentIntent(ctx, intentReq)
+	intent, err := paymentService.CreatePaymentIntent(ctx, intentReq)
 	if err != nil {
 		log.Printf("Failed to create Stripe payment intent: %v", err)
 		response.ServerError(hCtx, "Failed to create payment intent")
@@ -186,9 +190,9 @@ func (c *StripePaymentController) GetPayment(ctx context.Context, hCtx *app.Requ
 func (c *StripePaymentController) ListPayments(ctx context.Context, hCtx *app.RequestContext) {
 	db := database.GetDB()
 
-	status := string(hCtx.Query("status"))
-	page, _ := strconv.Atoi(hCtx.Query("page", "1"))
-	limit, _ := strconv.Atoi(hCtx.Query("limit", "20"))
+	status := hCtx.Query("status")
+	page, _ := strconv.Atoi(hCtx.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(hCtx.DefaultQuery("limit", "20"))
 
 	if page < 1 {
 		page = 1
@@ -245,13 +249,14 @@ func (c *StripePaymentController) ConfirmPayment(ctx context.Context, hCtx *app.
 	}
 
 	// 检查Stripe客户端是否初始化
-	if !stripe.IsInitialized() {
+	if !stripeWrapper.IsInitialized() {
 		response.ServerError(hCtx, "Stripe service not configured")
 		return
 	}
 
 	// 调用Stripe服务确认支付
-	intent, err := stripe.NewPaymentService().ConfirmPaymentIntent(ctx, paymentIntentID, req.PaymentMethodID)
+	paymentService := stripeWrapper.NewPaymentService()
+	intent, err := paymentService.ConfirmPaymentIntent(ctx, paymentIntentID, req.PaymentMethodID)
 	if err != nil {
 		log.Printf("Failed to confirm payment intent: %v", err)
 		response.ServerError(hCtx, "Failed to confirm payment")
@@ -268,9 +273,6 @@ func (c *StripePaymentController) ConfirmPayment(ctx context.Context, hCtx *app.
 		// 如果成功，保存Charge ID
 		if intent.LatestCharge != nil {
 			payment.ChargeID = intent.LatestCharge.ID
-		}
-		if intent.ReceiptURL != "" {
-			payment.ReceiptURL = intent.ReceiptURL
 		}
 
 		db.Save(&payment)
@@ -329,19 +331,20 @@ func (c *StripePaymentController) RefundPayment(ctx context.Context, hCtx *app.R
 	}
 
 	// 检查Stripe客户端是否初始化
-	if !stripe.IsInitialized() {
+	if !stripeWrapper.IsInitialized() {
 		response.ServerError(hCtx, "Stripe service not configured")
 		return
 	}
 
 	// 调用Stripe服务退款
-	refundReq := &stripe.RefundChargeRequest{
+	refundReq := &stripeWrapper.RefundChargeRequest{
 		ChargeID: payment.ChargeID,
 		Amount:   req.Amount,
 		Reason:   req.Reason,
 	}
 
-	refund, err := stripe.NewPaymentService().RefundCharge(ctx, refundReq)
+	paymentService := stripeWrapper.NewPaymentService()
+	refund, err := paymentService.RefundCharge(ctx, refundReq)
 	if err != nil {
 		log.Printf("Failed to refund payment: %v", err)
 		response.ServerError(hCtx, "Failed to process refund")
@@ -349,10 +352,14 @@ func (c *StripePaymentController) RefundPayment(ctx context.Context, hCtx *app.R
 	}
 
 	// 保存退款记录
+	chargeID := ""
+	if refund.Charge != nil {
+		chargeID = refund.Charge.ID
+	}
 	refundRecord := &models.StripeRefund{
 		PaymentID:   payment.ID,
 		RefundID:    refund.ID,
-		ChargeID:    refund.Charge,
+		ChargeID:    chargeID,
 		Amount:      refund.Amount,
 		Currency:    string(refund.Currency),
 		Status:      string(refund.Status),
@@ -384,7 +391,7 @@ func (c *StripePaymentController) HandleWebhook(ctx context.Context, hCtx *app.R
 	sigHeader := string(hCtx.GetHeader("Stripe-Signature"))
 
 	// 验证Webhook签名
-	paymentService := stripe.NewPaymentService()
+	paymentService := stripeWrapper.NewPaymentService()
 	event, err := paymentService.ConstructWebhookEvent(body, sigHeader)
 	if err != nil {
 		log.Printf("Failed to verify webhook signature: %v", err)
@@ -396,7 +403,7 @@ func (c *StripePaymentController) HandleWebhook(ctx context.Context, hCtx *app.R
 	db := database.GetDB()
 	webhookRecord := &models.StripeWebhook{
 		StripeID: event.ID,
-		Type:     event.Type,
+		Type:     string(event.Type),
 		Status:   "processed",
 	}
 
@@ -428,8 +435,9 @@ func (c *StripePaymentController) HandleWebhook(ctx context.Context, hCtx *app.R
 func (c *StripePaymentController) handlePaymentIntentSucceeded(ctx context.Context, event stripe.Event) {
 	db := database.GetDB()
 
+	// 从事件数据解析 PaymentIntent
 	var paymentIntent stripe.PaymentIntent
-	if err := event.Data.GetObject(&paymentIntent); err != nil {
+	if err := json.Unmarshal(event.Data.Raw, &paymentIntent); err != nil {
 		log.Printf("Failed to parse payment intent: %v", err)
 		return
 	}
@@ -443,9 +451,6 @@ func (c *StripePaymentController) handlePaymentIntentSucceeded(ctx context.Conte
 		if paymentIntent.LatestCharge != nil {
 			payment.ChargeID = paymentIntent.LatestCharge.ID
 		}
-		if paymentIntent.ReceiptURL != "" {
-			payment.ReceiptURL = paymentIntent.ReceiptURL
-		}
 
 		db.Save(&payment)
 		log.Printf("Payment %d marked as succeeded via webhook", payment.ID)
@@ -456,8 +461,9 @@ func (c *StripePaymentController) handlePaymentIntentSucceeded(ctx context.Conte
 func (c *StripePaymentController) handlePaymentIntentFailed(ctx context.Context, event stripe.Event) {
 	db := database.GetDB()
 
+	// 从事件数据解析 PaymentIntent
 	var paymentIntent stripe.PaymentIntent
-	if err := event.Data.GetObject(&paymentIntent); err != nil {
+	if err := json.Unmarshal(event.Data.Raw, &paymentIntent); err != nil {
 		log.Printf("Failed to parse payment intent: %v", err)
 		return
 	}
@@ -476,8 +482,9 @@ func (c *StripePaymentController) handlePaymentIntentFailed(ctx context.Context,
 func (c *StripePaymentController) handleChargeRefunded(ctx context.Context, event stripe.Event) {
 	db := database.GetDB()
 
+	// 从事件数据解析 Charge
 	var charge stripe.Charge
-	if err := event.Data.GetObject(&charge); err != nil {
+	if err := json.Unmarshal(event.Data.Raw, &charge); err != nil {
 		log.Printf("Failed to parse charge: %v", err)
 		return
 	}

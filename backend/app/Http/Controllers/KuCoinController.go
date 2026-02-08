@@ -1,9 +1,12 @@
-package Controllers
+package controllers
 
 import (
-	"aidecms/internal/app/models"
-	"aidecms/pkg/kucoin"
+	"context"
+	"github.com/clarkzhu2020/aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/pkg/database"
+	"github.com/clarkzhu2020/aidecms/pkg/kucoin"
 	"time"
+
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -12,8 +15,8 @@ import (
 // KuCoinController KuCoin控制器
 type KuCoinController struct{}
 
-// CreateOrderRequest 创建订单请求
-type CreateOrderRequest struct {
+// KuCoinCreateOrderRequest 创建订单请求
+type KuCoinCreateOrderRequest struct {
 	ClientOrderID string `json:"clientOid" binding:"required"`
 	Symbol        string `json:"symbol" binding:"required"`
 	Side          string `json:"side" binding:"required,oneof=buy sell"`
@@ -26,10 +29,10 @@ type CreateOrderRequest struct {
 }
 
 // CreateOrder 创建订单
-func (c *KuCoinController) CreateOrder(ctx *app.RequestContext) {
-	var req CreateOrderRequest
-	if err := ctx.BindAndValidate(&req); err != nil {
-		ctx.JSON(400, map[string]interface{}{
+func (c *KuCoinController) CreateOrder(ctx context.Context, hCtx *app.RequestContext) {
+	var req KuCoinCreateOrderRequest
+	if err := hCtx.BindAndValidate(&req); err != nil {
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "Invalid request: " + err.Error(),
 		})
 		return
@@ -37,7 +40,7 @@ func (c *KuCoinController) CreateOrder(ctx *app.RequestContext) {
 
 	// 检查KuCoin客户端是否初始化
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -65,7 +68,7 @@ func (c *KuCoinController) CreateOrder(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	orderResp, err := kucoin.GetClient().CreateOrder(kucoinReq)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to create order: " + err.Error(),
 		})
 		return
@@ -91,26 +94,26 @@ func (c *KuCoinController) CreateOrder(ctx *app.RequestContext) {
 	}
 
 	// 保存到数据库
-	db := GetDB()
+	db := database.GetDB()
 	if err := db.Create(order).Error; err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to save order: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Order created successfully",
 		"data":    orderResp,
 	})
 }
 
 // CancelOrder 取消订单
-func (c *KuCoinController) CancelOrder(ctx *app.RequestContext) {
-	orderID := ctx.Param("orderId")
+func (c *KuCoinController) CancelOrder(ctx context.Context, hCtx *app.RequestContext) {
+	orderID := hCtx.Param("orderId")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -119,36 +122,36 @@ func (c *KuCoinController) CancelOrder(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	err := kucoin.GetClient().CancelOrderById(orderID)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to cancel order: " + err.Error(),
 		})
 		return
 	}
 
 	// 更新数据库中的订单状态
-	db := GetDB()
+	db := database.GetDB()
 	err = db.Model(&models.KuCoinOrder{}).
 		Where("order_id = ?", orderID).
 		Update("status", "canceled").Error
 
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to update order status: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Order canceled successfully",
 	})
 }
 
 // GetOrder 获取订单详情
-func (c *KuCoinController) GetOrder(ctx *app.RequestContext) {
-	orderID := ctx.Param("orderId")
+func (c *KuCoinController) GetOrder(ctx context.Context, hCtx *app.RequestContext) {
+	orderID := hCtx.Param("orderId")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -157,24 +160,24 @@ func (c *KuCoinController) GetOrder(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	orderResp, err := kucoin.GetClient().GetOrderById(orderID)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get order: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Order retrieved successfully",
 		"data":    orderResp,
 	})
 }
 
 // GetOpenOrders 获取未成交订单
-func (c *KuCoinController) GetOpenOrders(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
+func (c *KuCoinController) GetOpenOrders(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -183,27 +186,27 @@ func (c *KuCoinController) GetOpenOrders(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	orders, err := kucoin.GetClient().GetOpenOrders(symbol)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get open orders: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Open orders retrieved successfully",
 		"data":    orders,
 	})
 }
 
 // GetClosedOrders 获取已成交订单
-func (c *KuCoinController) GetClosedOrders(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
-	status := ctx.Query("status")
-	currentPage := ctx.Query("currentPage")
-	pageSize := ctx.Query("pageSize")
+func (c *KuCoinController) GetClosedOrders(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
+	status := hCtx.Query("status")
+	currentPage := hCtx.Query("currentPage")
+	pageSize := hCtx.Query("pageSize")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -221,25 +224,25 @@ func (c *KuCoinController) GetClosedOrders(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	orders, err := kucoin.GetClient().GetClosedOrders(symbol, status, page, size)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get closed orders: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Closed orders retrieved successfully",
 		"data":    orders,
 	})
 }
 
 // GetAccounts 获取账户列表
-func (c *KuCoinController) GetAccounts(ctx *app.RequestContext) {
-	currency := ctx.Query("currency")
-	accountType := ctx.Query("type")
+func (c *KuCoinController) GetAccounts(ctx context.Context, hCtx *app.RequestContext) {
+	currency := hCtx.Query("currency")
+	accountType := hCtx.Query("type")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -248,24 +251,24 @@ func (c *KuCoinController) GetAccounts(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	accounts, err := kucoin.GetClient().GetAccounts(currency, accountType)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get accounts: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Accounts retrieved successfully",
 		"data":    accounts,
 	})
 }
 
 // GetAccountDetail 获取账户详情
-func (c *KuCoinController) GetAccountDetail(ctx *app.RequestContext) {
-	accountID := ctx.Param("accountId")
+func (c *KuCoinController) GetAccountDetail(ctx context.Context, hCtx *app.RequestContext) {
+	accountID := hCtx.Param("accountId")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -274,24 +277,24 @@ func (c *KuCoinController) GetAccountDetail(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	account, err := kucoin.GetClient().GetAccountDetail(accountID)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get account detail: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Account detail retrieved successfully",
 		"data":    account,
 	})
 }
 
 // GetSymbols 获取交易对列表
-func (c *KuCoinController) GetSymbols(ctx *app.RequestContext) {
-	market := ctx.Query("market")
+func (c *KuCoinController) GetSymbols(ctx context.Context, hCtx *app.RequestContext) {
+	market := hCtx.Query("market")
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -300,31 +303,31 @@ func (c *KuCoinController) GetSymbols(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	symbols, err := kucoin.GetClient().GetSymbols(market)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get symbols: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Symbols retrieved successfully",
 		"data":    symbols,
 	})
 }
 
 // GetTicker 获取Ticker
-func (c *KuCoinController) GetTicker(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
+func (c *KuCoinController) GetTicker(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
 
 	if symbol == "" {
-		ctx.JSON(400, map[string]interface{}{
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "symbol parameter is required",
 		})
 		return
 	}
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -333,31 +336,31 @@ func (c *KuCoinController) GetTicker(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	ticker, err := kucoin.GetClient().GetTicker(symbol)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get ticker: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Ticker retrieved successfully",
 		"data":    ticker,
 	})
 }
 
 // GetOrderBook 获取订单簿
-func (c *KuCoinController) GetOrderBook(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
+func (c *KuCoinController) GetOrderBook(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
 
 	if symbol == "" {
-		ctx.JSON(400, map[string]interface{}{
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "symbol parameter is required",
 		})
 		return
 	}
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -366,31 +369,31 @@ func (c *KuCoinController) GetOrderBook(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	orderBook, err := kucoin.GetClient().GetOrderBook(symbol)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get order book: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Order book retrieved successfully",
 		"data":    orderBook,
 	})
 }
 
 // GetMarketTrades 获取市场成交记录
-func (c *KuCoinController) GetMarketTrades(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
+func (c *KuCoinController) GetMarketTrades(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
 
 	if symbol == "" {
-		ctx.JSON(400, map[string]interface{}{
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "symbol parameter is required",
 		})
 		return
 	}
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -399,32 +402,32 @@ func (c *KuCoinController) GetMarketTrades(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	trades, err := kucoin.GetClient().GetMarketTrades(symbol)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get market trades: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Market trades retrieved successfully",
 		"data":    trades,
 	})
 }
 
 // GetKlines 获取K线数据
-func (c *KuCoinController) GetKlines(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
-	klineType := ctx.DefaultQuery("type", "1hour")
+func (c *KuCoinController) GetKlines(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
+	klineType := hCtx.DefaultQuery("type", "1hour")
 
 	if symbol == "" {
-		ctx.JSON(400, map[string]interface{}{
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "symbol parameter is required",
 		})
 		return
 	}
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -433,31 +436,31 @@ func (c *KuCoinController) GetKlines(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	klines, err := kucoin.GetClient().GetKlines(symbol, klineType, 0, 0)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get klines: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Klines retrieved successfully",
 		"data":    klines,
 	})
 }
 
 // Get24HStats 获取24小时统计数据
-func (c *KuCoinController) Get24HStats(ctx *app.RequestContext) {
-	symbol := ctx.Query("symbol")
+func (c *KuCoinController) Get24HStats(ctx context.Context, hCtx *app.RequestContext) {
+	symbol := hCtx.Query("symbol")
 
 	if symbol == "" {
-		ctx.JSON(400, map[string]interface{}{
+		hCtx.JSON(400, map[string]interface{}{
 			"error": "symbol parameter is required",
 		})
 		return
 	}
 
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -466,22 +469,22 @@ func (c *KuCoinController) Get24HStats(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	stats, err := kucoin.GetClient().Get24HStats(symbol)
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get 24h stats: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "24h stats retrieved successfully",
 		"data":    stats,
 	})
 }
 
 // GetServerTime 获取服务器时间
-func (c *KuCoinController) GetServerTime(ctx *app.RequestContext) {
+func (c *KuCoinController) GetServerTime(ctx context.Context, hCtx *app.RequestContext) {
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -490,13 +493,13 @@ func (c *KuCoinController) GetServerTime(ctx *app.RequestContext) {
 	// 调用KuCoin API
 	timestamp, err := kucoin.GetClient().GetServerTime()
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get server time: " + err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Server time retrieved successfully",
 		"data": map[string]interface{}{
 			"timestamp": timestamp,
@@ -506,9 +509,9 @@ func (c *KuCoinController) GetServerTime(ctx *app.RequestContext) {
 }
 
 // SyncAccounts 同步账户信息到数据库
-func (c *KuCoinController) SyncAccounts(ctx *app.RequestContext) {
+func (c *KuCoinController) SyncAccounts(ctx context.Context, hCtx *app.RequestContext) {
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -517,13 +520,13 @@ func (c *KuCoinController) SyncAccounts(ctx *app.RequestContext) {
 	// 调用KuCoin API获取账户列表
 	accounts, err := kucoin.GetClient().GetAccounts("", "")
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get accounts: " + err.Error(),
 		})
 		return
 	}
 
-	db := GetDB()
+	db := database.GetDB()
 	syncedCount := 0
 
 	// 同步每个账户到数据库
@@ -559,7 +562,7 @@ func (c *KuCoinController) SyncAccounts(ctx *app.RequestContext) {
 		}
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Accounts synced successfully",
 		"data": map[string]interface{}{
 			"synced_count": syncedCount,
@@ -569,9 +572,9 @@ func (c *KuCoinController) SyncAccounts(ctx *app.RequestContext) {
 }
 
 // CreateBalanceSnapshot 创建余额快照
-func (c *KuCoinController) CreateBalanceSnapshot(ctx *app.RequestContext) {
+func (c *KuCoinController) CreateBalanceSnapshot(ctx context.Context, hCtx *app.RequestContext) {
 	if !kucoin.IsInitialized() {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "KuCoin client not initialized",
 		})
 		return
@@ -580,13 +583,13 @@ func (c *KuCoinController) CreateBalanceSnapshot(ctx *app.RequestContext) {
 	// 调用KuCoin API获取账户列表
 	accounts, err := kucoin.GetClient().GetAccounts("", "")
 	if err != nil {
-		ctx.JSON(500, map[string]interface{}{
+		hCtx.JSON(500, map[string]interface{}{
 			"error": "Failed to get accounts: " + err.Error(),
 		})
 		return
 	}
 
-	db := GetDB()
+	db := database.GetDB()
 	snapshotID := uuid.New().String()
 	snapshotTime := time.Now()
 	snapshotCount := 0
@@ -609,7 +612,7 @@ func (c *KuCoinController) CreateBalanceSnapshot(ctx *app.RequestContext) {
 		snapshotCount++
 	}
 
-	ctx.JSON(200, map[string]interface{}{
+	hCtx.JSON(200, map[string]interface{}{
 		"message": "Balance snapshot created successfully",
 		"data": map[string]interface{}{
 			"snapshot_id":  snapshotID,

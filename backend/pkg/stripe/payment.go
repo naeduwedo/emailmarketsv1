@@ -6,6 +6,10 @@ import (
 	"log"
 
 	"github.com/stripe/stripe-go/v84"
+	"github.com/stripe/stripe-go/v84/charge"
+	"github.com/stripe/stripe-go/v84/customer"
+	"github.com/stripe/stripe-go/v84/paymentintent"
+	"github.com/stripe/stripe-go/v84/refund"
 	"github.com/stripe/stripe-go/v84/webhook"
 )
 
@@ -23,13 +27,13 @@ func NewPaymentService() *PaymentService {
 
 // CreatePaymentIntentRequest 创建支付意图请求
 type CreatePaymentIntentRequest struct {
-	Amount           int64   `json:"amount"`            // 金额(最小单位,如 cents)
-	Currency         string  `json:"currency"`          // 货币代码(USD, EUR, CNY等)
-	CustomerID       string  `json:"customer_id"`       // 客户ID(可选)
-	Description      string  `json:"description"`       // 描述
-	ReceiptEmail     string  `json:"receipt_email"`     // 收据邮箱
-	Metadata         map[string]string `json:"metadata"` // 元数据
-	PaymentMethodTypes []string `json:"payment_method_types"` // 支付方式
+	Amount              int64              `json:"amount"`                       // 金额(最小单位,如 cents)
+	Currency            string             `json:"currency"`                     // 货币代码(USD, EUR, CNY等)
+	CustomerID          string             `json:"customer_id"`                  // 客户ID(可选)
+	Description         string             `json:"description"`                  // 描述
+	ReceiptEmail        string             `json:"receipt_email"`                // 收据邮箱
+	Metadata            map[string]string  `json:"metadata"`                     // 元数据
+	PaymentMethodTypes  []string           `json:"payment_method_types"`         // 支付方式
 }
 
 // CreatePaymentIntent 创建支付意图
@@ -44,12 +48,13 @@ func (s *PaymentService) CreatePaymentIntent(ctx context.Context, req *CreatePay
 	}
 
 	params := &stripe.PaymentIntentParams{
-		Amount:           stripe.Int64(req.Amount),
-		Currency:         stripe.String(req.Currency),
-		Description:      stripe.String(req.Description),
+		Amount:   stripe.Int64(req.Amount),
+		Currency: stripe.String(req.Currency),
 	}
 
-	// 可选参数
+	if req.Description != "" {
+		params.Description = stripe.String(req.Description)
+	}
 	if req.CustomerID != "" {
 		params.Customer = stripe.String(req.CustomerID)
 	}
@@ -64,7 +69,7 @@ func (s *PaymentService) CreatePaymentIntent(ctx context.Context, req *CreatePay
 	}
 
 	// 创建支付意图
-	pi, err := stripe.NewClient(s.client.GetSecretKey()).PaymentIntents.New(ctx, params)
+	pi, err := paymentintent.New(params)
 	if err != nil {
 		log.Printf("Failed to create payment intent: %v", err)
 		return nil, fmt.Errorf("failed to create payment intent: %w", err)
@@ -80,7 +85,7 @@ func (s *PaymentService) GetPaymentIntent(ctx context.Context, paymentIntentID s
 		return nil, fmt.Errorf("Stripe client not initialized")
 	}
 
-	pi, err := stripe.NewClient(s.client.GetSecretKey()).PaymentIntents.Get(ctx, paymentIntentID, nil)
+	pi, err := paymentintent.Get(paymentIntentID, nil)
 	if err != nil {
 		log.Printf("Failed to get payment intent %s: %v", paymentIntentID, err)
 		return nil, fmt.Errorf("failed to get payment intent: %w", err)
@@ -99,7 +104,7 @@ func (s *PaymentService) ConfirmPaymentIntent(ctx context.Context, paymentIntent
 		PaymentMethod: stripe.String(paymentMethodID),
 	}
 
-	pi, err := stripe.NewClient(s.client.GetSecretKey()).PaymentIntents.Confirm(ctx, paymentIntentID, params)
+	pi, err := paymentintent.Confirm(paymentIntentID, params)
 	if err != nil {
 		log.Printf("Failed to confirm payment intent %s: %v", paymentIntentID, err)
 		return nil, fmt.Errorf("failed to confirm payment intent: %w", err)
@@ -115,7 +120,7 @@ func (s *PaymentService) CancelPaymentIntent(ctx context.Context, paymentIntentI
 		return nil, fmt.Errorf("Stripe client not initialized")
 	}
 
-	pi, err := stripe.NewClient(s.client.GetSecretKey()).PaymentIntents.Cancel(ctx, paymentIntentID, nil)
+	pi, err := paymentintent.Cancel(paymentIntentID, nil)
 	if err != nil {
 		log.Printf("Failed to cancel payment intent %s: %v", paymentIntentID, err)
 		return nil, fmt.Errorf("failed to cancel payment intent: %w", err)
@@ -126,26 +131,23 @@ func (s *PaymentService) CancelPaymentIntent(ctx context.Context, paymentIntentI
 }
 
 // ListPaymentIntents 列出支付意图
-func (s *PaymentService) ListPaymentIntents(ctx context.Context, limit int64, startingAfter string) (*stripe.PaymentIntentList, error) {
+func (s *PaymentService) ListPaymentIntents(ctx context.Context, limit int64, startingAfter string) (*paymentintent.Iter, error) {
 	if s.client == nil {
 		return nil, fmt.Errorf("Stripe client not initialized")
 	}
 
-	params := &stripe.PaymentIntentListParams{
-		Limit: stripe.Int64(limit),
+	params := &stripe.PaymentIntentListParams{}
+	if limit > 0 {
+		params.Limit = stripe.Int64(limit)
 	}
 
 	if startingAfter != "" {
 		params.StartingAfter = stripe.String(startingAfter)
 	}
 
-	piList, err := stripe.NewClient(s.client.GetSecretKey()).PaymentIntents.List(ctx, params)
-	if err != nil {
-		log.Printf("Failed to list payment intents: %v", err)
-		return nil, fmt.Errorf("failed to list payment intents: %w", err)
-	}
+	piIter := paymentintent.List(params)
 
-	return piList, nil
+	return piIter, nil
 }
 
 // CreateChargeRequest 创建收费请求
@@ -167,18 +169,28 @@ func (s *PaymentService) CreateCharge(ctx context.Context, req *CreateChargeRequ
 		Amount:      stripe.Int64(req.Amount),
 		Currency:    stripe.String(req.Currency),
 		Customer:    stripe.String(req.CustomerID),
-		Source:      stripe.String(req.Source),
-		Description: stripe.String(req.Description),
+		Params: stripe.Params{
+			Context: ctx,
+		},
 	}
 
-	charge, err := stripe.NewClient(s.client.GetSecretKey()).Charges.New(ctx, params)
+	if req.Description != "" {
+		params.Description = stripe.String(req.Description)
+	}
+	if req.Source != "" {
+		params.Source = &stripe.PaymentSourceSourceParams{
+			Token: stripe.String(req.Source),
+		}
+	}
+
+	c, err := charge.New(params)
 	if err != nil {
 		log.Printf("Failed to create charge: %v", err)
 		return nil, fmt.Errorf("failed to create charge: %w", err)
 	}
 
-	log.Printf("Charge created successfully: %s", charge.ID)
-	return charge, nil
+	log.Printf("Charge created successfully: %s", c.ID)
+	return c, nil
 }
 
 // GetCharge 获取收费详情
@@ -187,21 +199,21 @@ func (s *PaymentService) GetCharge(ctx context.Context, chargeID string) (*strip
 		return nil, fmt.Errorf("Stripe client not initialized")
 	}
 
-	charge, err := stripe.NewClient(s.client.GetSecretKey()).Charges.Get(ctx, chargeID, nil)
+	c, err := charge.Get(chargeID, nil)
 	if err != nil {
 		log.Printf("Failed to get charge %s: %v", chargeID, err)
 		return nil, fmt.Errorf("failed to get charge: %w", err)
 	}
 
-	return charge, nil
+	return c, nil
 }
 
 // RefundChargeRequest 退款请求
 type RefundChargeRequest struct {
-	ChargeID    string  `json:"charge_id"`
-	Amount      int64   `json:"amount"`      // 可选,不指定则全额退款
-	Reason      string  `json:"reason"`      // 退款原因
-	Metadata    map[string]string `json:"metadata"`
+	ChargeID string            `json:"charge_id"`
+	Amount   int64             `json:"amount"`   // 可选,不指定则全额退款
+	Reason   string            `json:"reason"`   // 退款原因
+	Metadata map[string]string `json:"metadata"`
 }
 
 // RefundCharge 退款
@@ -212,6 +224,9 @@ func (s *PaymentService) RefundCharge(ctx context.Context, req *RefundChargeRequ
 
 	params := &stripe.RefundParams{
 		Charge: stripe.String(req.ChargeID),
+		Params: stripe.Params{
+			Context: ctx,
+		},
 	}
 
 	if req.Amount > 0 {
@@ -224,14 +239,14 @@ func (s *PaymentService) RefundCharge(ctx context.Context, req *RefundChargeRequ
 		params.Metadata = req.Metadata
 	}
 
-	refund, err := stripe.NewClient(s.client.GetSecretKey()).Refunds.New(ctx, params)
+	r, err := refund.New(params)
 	if err != nil {
 		log.Printf("Failed to refund charge %s: %v", req.ChargeID, err)
 		return nil, fmt.Errorf("failed to refund charge: %w", err)
 	}
 
-	log.Printf("Refund processed successfully: %s", refund.ID)
-	return refund, nil
+	log.Printf("Refund processed successfully: %s", r.ID)
+	return r, nil
 }
 
 // CreateCustomerRequest 创建客户请求
@@ -250,10 +265,17 @@ func (s *PaymentService) CreateCustomer(ctx context.Context, req *CreateCustomer
 	}
 
 	params := &stripe.CustomerParams{
-		Email:       stripe.String(req.Email),
-		Description: stripe.String(req.Description),
+		Params: stripe.Params{
+			Context: ctx,
+		},
 	}
 
+	if req.Email != "" {
+		params.Email = stripe.String(req.Email)
+	}
+	if req.Description != "" {
+		params.Description = stripe.String(req.Description)
+	}
 	if req.Name != "" {
 		params.Name = stripe.String(req.Name)
 	}
@@ -264,14 +286,14 @@ func (s *PaymentService) CreateCustomer(ctx context.Context, req *CreateCustomer
 		params.Metadata = req.Metadata
 	}
 
-	customer, err := stripe.NewClient(s.client.GetSecretKey()).Customers.New(ctx, params)
+	c, err := customer.New(params)
 	if err != nil {
 		log.Printf("Failed to create customer: %v", err)
 		return nil, fmt.Errorf("failed to create customer: %w", err)
 	}
 
-	log.Printf("Customer created successfully: %s", customer.ID)
-	return customer, nil
+	log.Printf("Customer created successfully: %s", c.ID)
+	return c, nil
 }
 
 // GetCustomer 获取客户
@@ -280,13 +302,13 @@ func (s *PaymentService) GetCustomer(ctx context.Context, customerID string) (*s
 		return nil, fmt.Errorf("Stripe client not initialized")
 	}
 
-	customer, err := stripe.NewClient(s.client.GetSecretKey()).Customers.Get(ctx, customerID, nil)
+	c, err := customer.Get(customerID, nil)
 	if err != nil {
 		log.Printf("Failed to get customer %s: %v", customerID, err)
 		return nil, fmt.Errorf("failed to get customer: %w", err)
 	}
 
-	return customer, nil
+	return c, nil
 }
 
 // ConstructWebhookEvent 构建Webhook事件
@@ -295,7 +317,7 @@ func (s *PaymentService) ConstructWebhookEvent(payload []byte, sigHeader string)
 		return stripe.Event{}, fmt.Errorf("Stripe client not initialized")
 	}
 
-	event, err := webhook.NewEvent(payload, sigHeader, s.client.GetWebhookSecret())
+	event, err := webhook.ConstructEvent(payload, sigHeader, s.client.GetWebhookSecret())
 	if err != nil {
 		log.Printf("Failed to construct webhook event: %v", err)
 		return stripe.Event{}, fmt.Errorf("failed to construct webhook event: %w", err)

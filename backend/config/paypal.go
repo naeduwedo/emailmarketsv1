@@ -4,24 +4,23 @@ import (
 	"log"
 
 	"github.com/clarkzhu2020/aidecms/pkg/paypal"
+	envConfig "github.com/clarkzhu2020/aidecms/pkg/config"
 )
 
 // InitPayPal 初始化PayPal支付服务
 func InitPayPal() error {
-	env := GetEnv()
-	
 	// 检查是否启用PayPal
-	enabled := env.GetBool("PAYPAL_ENABLED", false)
+	enabled := envConfig.GetEnvBool("PAYPAL_ENABLED", false)
 	if !enabled {
 		log.Println("PayPal is disabled")
 		return nil
 	}
 
 	// 获取PayPal配置
-	clientID := env.Get("PAYPAL_CLIENT_ID", "")
-	clientSecret := env.Get("PAYPAL_CLIENT_SECRET", "")
-	mode := env.Get("PAYPAL_MODE", "sandbox")
-	
+	clientID := envConfig.GetEnv("PAYPAL_CLIENT_ID", "")
+	clientSecret := envConfig.GetEnv("PAYPAL_CLIENT_SECRET", "")
+	mode := envConfig.GetEnv("PAYPAL_MODE", "sandbox")
+
 	if clientID == "" || clientSecret == "" {
 		log.Println("PayPal credentials not configured, skipping initialization")
 		return nil

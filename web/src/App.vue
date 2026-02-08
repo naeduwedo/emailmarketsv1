@@ -4,7 +4,7 @@
     <RouterView />
     <Footer />
     <!-- 浮动客服按钮 -->
-    <CustomerServiceChat v-if="showCustomerService" />
+    <CustomerServiceChat />
   </div>
 </template>
 

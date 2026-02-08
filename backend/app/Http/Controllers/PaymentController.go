@@ -335,9 +335,9 @@ func (c *PaymentController) RefundPayment(ctx context.Context, hCtx *app.Request
 func (c *PaymentController) ListPayments(ctx context.Context, hCtx *app.RequestContext) {
 	db := database.GetDB()
 
-	status := string(hCtx.Query("status"))
-	page, _ := strconv.Atoi(hCtx.Query("page", "1"))
-	limit, _ := strconv.Atoi(hCtx.Query("limit", "20"))
+	status := hCtx.Query("status")
+	page, _ := strconv.Atoi(hCtx.DefaultQuery("page", "1"))
+	limit, _ := strconv.Atoi(hCtx.DefaultQuery("limit", "20"))
 
 	if page < 1 {
 		page = 1

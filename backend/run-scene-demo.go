@@ -1,3 +1,6 @@
+//go:build ignore
+// +build ignore
+
 // 演示脚本: 高置信度问答场景
 // 运行: go run run-scene-demo.go
 package main

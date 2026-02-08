@@ -16,7 +16,6 @@ type Config struct {
 
 // Client Stripe客户端封装
 type Client struct {
-	*stripe.APIBackend
 	config *Config
 }
 

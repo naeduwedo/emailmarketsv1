@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/clarkzhu2020/aidecms/pkg/mail"
 	"github.com/cloudwego/hertz/pkg/app"
@@ -293,7 +292,7 @@ func (c *MultiMailController) GetMailConfig(ctx context.Context, hCtx *app.Reque
 			"enabled":    server.Enabled,
 			"priority":   server.Priority,
 			"weight":     server.Weight,
-			"username":   maskString(server.Username),
+			"username":   hideCredentials(server.Username),
 		}
 	}
 
@@ -315,12 +314,12 @@ func (c *MultiMailController) TestConnection(ctx context.Context, hCtx *app.Requ
 	results := make([]map[string]interface{}, len(config.Servers))
 
 	for i, server := range config.Servers {
-		status := c.healthChecker.CheckServerHealth(server.ID)
+		statusInfo, _ := c.healthChecker.CheckServerStatus(server.ID)
 		results[i] = map[string]interface{}{
 			"server_id": server.ID,
 			"host":      server.Host,
 			"port":      server.Port,
-			"status":    status,
+			"status":    statusInfo,
 		}
 	}
 
@@ -334,10 +333,4 @@ func (c *MultiMailController) TestConnection(ctx context.Context, hCtx *app.Requ
 	})
 }
 
-// maskString 掩码字符串，隐藏敏感信息
-func maskString(s string) string {
-	if len(s) <= 3 {
-		return "***"
-	}
-	return s[:2] + strings.Repeat("*", len(s)-4) + s[len(s)-2:]
-}
+

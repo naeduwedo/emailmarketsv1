@@ -144,15 +144,15 @@ func (c *Client) GetAllTickersDetail(market string) ([]Ticker, error) {
 }
 
 // OrderBookLevel 订单簿级别
-type OrderBookLevel struct [2]string
+type OrderBookLevel [2]string
 // OrderBookLevel[0] - 价格
 // OrderBookLevel[1] - 数量
 
 // OrderBook 订单簿
 type OrderBook struct {
 	Sequence string           `json:"sequence"`
-	Bids     []OrderBookLevel `json:"bids"`
-	Asks     []OrderBookLevel `json:"asks"`
+	Bids     [][]string       `json:"bids"`
+	Asks     [][]string       `json:"asks"`
 }
 
 // GetOrderBook 获取订单簿（部分）

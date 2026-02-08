@@ -1,7 +1,7 @@
 <template>
-  <div class="customer-service-chat">
+  <div class="customer-service-chat" :class="{ minimized: isMinimized }">
     <!-- 聊天窗口 -->
-    <div class="chat-container">
+    <div v-if="!isMinimized" class="chat-container">
       <!-- 头部 -->
       <div class="chat-header">
         <div class="agent-info">
@@ -26,6 +26,9 @@
         <div class="header-actions">
           <button class="icon-btn" @click="toggleHistory" title="历史记录">
             📜
+          </button>
+          <button class="icon-btn" @click="toggleMinimize" :title="isMinimized ? '最大化' : '最小化'">
+            {{ isMinimized ? '⛶' : '▭' }}
           </button>
           <button class="icon-btn" @click="closeChat" title="关闭">
             ✕
@@ -132,6 +135,17 @@
       </div>
     </div>
 
+    <!-- 最小化时显示的图标 -->
+    <div v-else class="chat-minimized" @click="toggleMinimize">
+      <div class="minimized-icon">
+        <svg width="40" height="40" viewBox="0 0 40 40">
+          <circle cx="20" cy="20" r="20" fill="#1890ff"/>
+          <text x="20" y="28" text-anchor="middle" fill="white" font-size="20">💬</text>
+        </svg>
+        <div class="status-indicator" :class="{ online: connected, offline: !connected }"></div>
+      </div>
+    </div>
+
     <!-- 历史记录面板 -->
     <div v-if="showHistory" class="history-panel">
       <div class="history-header">
@@ -155,6 +169,9 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+
+// 定义事件
+const emit = defineEmits(['close'])
 
 // 类型定义
 interface Message {
@@ -189,6 +206,7 @@ const isTransferred = ref(false)
 const showHistory = ref(false)
 const historySessions = ref<HistorySession[]>([])
 const sessionId = ref(generateSessionId())
+const isMinimized = ref(false)
 
 // WebSocket连接
 let ws: WebSocket | null = null
@@ -479,6 +497,11 @@ async function loadHistory(sessionId: string) {
   }
 }
 
+// 切换最小化状态
+function toggleMinimize() {
+  isMinimized.value = !isMinimized.value
+}
+
 // 关闭聊天
 function closeChat() {
   if (ws) {
@@ -506,8 +529,6 @@ onUnmounted(() => {
   }
 })
 
-// 暴露方法
-defineEmits(['close'])
 </script>
 
 <style scoped>
@@ -523,7 +544,24 @@ defineEmits(['close'])
   display: flex;
   flex-direction: column;
   z-index: 1000;
+  transition: all 0.3s ease;
 }
+
+.customer-service-chat.minimized {
+  width: auto;
+  height: auto;
+  min-width: 50px;
+  min-height: 50px;
+}
+
+.chat-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+}
+
+
 
 .chat-header {
   padding: 16px;
@@ -607,6 +645,7 @@ defineEmits(['close'])
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
 }
 
 .message {
@@ -821,6 +860,8 @@ defineEmits(['close'])
   gap: 8px;
   padding: 16px;
   border-top: 1px solid #e5e5e5;
+  background: white;
+  flex-shrink: 0;
 }
 
 .input-container textarea {
@@ -917,6 +958,40 @@ defineEmits(['close'])
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 最小化视图 */
+.chat-minimized {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  cursor: pointer;
+}
+
+.minimized-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+
+.status-indicator.online {
+  background: #52c41a;
+}
+
+.status-indicator.offline {
+  background: #ff4d4f;
 }
 
 /* 响应式 */

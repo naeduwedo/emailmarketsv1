@@ -1,9 +1,11 @@
 package paypal
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
+	"net/http"
 
 	"github.com/plutov/paypal/v4"
 )
@@ -44,8 +46,8 @@ func (s *OrderService) CreateOrder(ctx context.Context, req *CreateOrderRequest)
 		{
 			ReferenceID: req.ReferenceID,
 			Amount: &paypal.PurchaseUnitAmount{
-				CurrencyCode: req.Currency,
-				Value:        fmt.Sprintf("%.2f", req.Amount),
+				Currency: req.Currency,
+				Value:    fmt.Sprintf("%.2f", req.Amount),
 			},
 			Description: req.Description,
 		},
@@ -114,22 +116,27 @@ func (s *OrderService) AuthorizeOrder(ctx context.Context, orderID string) (*pay
 	}
 
 	log.Printf("PayPal order authorized successfully: %s", orderID)
-	return auth, nil
+	return &paypal.AuthorizeOrderResponse{
+		CreateTime: auth.CreateTime,
+		UpdateTime: auth.UpdateTime,
+		ID: auth.ID,
+		Status: auth.Status,
+	}, nil
 }
 
 // VoidOrder 取消已授权的订单
-func (s *OrderService) VoidOrder(ctx context.Context, orderID string) error {
+func (s *OrderService) VoidOrder(ctx context.Context, authorizationID string) error {
 	if s.client == nil {
 		return fmt.Errorf("PayPal client not initialized")
 	}
 
-	err := s.client.VoidOrder(ctx, orderID)
+	_, err := s.client.VoidAuthorization(ctx, authorizationID)
 	if err != nil {
-		log.Printf("Failed to void PayPal order %s: %v", orderID, err)
+		log.Printf("Failed to void PayPal authorization %s: %v", authorizationID, err)
 		return fmt.Errorf("failed to void PayPal order: %w", err)
 	}
 
-	log.Printf("PayPal order voided successfully: %s", orderID)
+	log.Printf("PayPal authorization voided successfully: %s", authorizationID)
 	return nil
 }
 
@@ -139,14 +146,14 @@ func (s *OrderService) RefundPayment(ctx context.Context, captureID string, amou
 		return nil, fmt.Errorf("PayPal client not initialized")
 	}
 
-	refundReq := &paypal.RefundRequest{}
-
-	// 如果指定了金额，则部分退款
+	// Build refund request
+	refundReq := paypal.RefundCaptureRequest{}
 	if amount != nil {
-		refundReq.Amount = &paypal.PurchaseUnitAmount{
-			CurrencyCode: currency,
-			Value:        fmt.Sprintf("%.2f", *amount),
+		money := paypal.Money{
+			Currency: currency,
+			Value:    fmt.Sprintf("%.2f", *amount),
 		}
+		refundReq.Amount = &money
 	}
 
 	refund, err := s.client.RefundCapture(ctx, captureID, refundReq)
@@ -165,16 +172,18 @@ func (s *OrderService) VerifyWebhook(ctx context.Context, webhookID string, head
 		return false, fmt.Errorf("PayPal client not initialized")
 	}
 
-	event, err := s.client.VerifyWebhookSignature(ctx, paypal.VerifyWebhookSignatureRequest{
-		WebhookID:         webhookID,
-		AuthVersion:       headers["PayPal-Auth-Algo"],
-		CertID:            headers["PayPal-Cert-Id"],
-		TransmissionID:    headers["PayPal-Transmission-Id"],
-		TransmissionSig:   headers["PayPal-Transmission-Sig"],
-		TransmissionTime:  headers["PayPal-Transmission-Time"],
-		WebhookEvent:      body,
-	})
+	// 创建请求
+	req, err := http.NewRequest("POST", "", bytes.NewReader(body))
+	if err != nil {
+		return false, fmt.Errorf("failed to create request: %w", err)
+	}
 
+	// 设置headers
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+
+	event, err := s.client.VerifyWebhookSignature(ctx, req, webhookID)
 	if err != nil {
 		log.Printf("Failed to verify webhook: %v", err)
 		return false, fmt.Errorf("failed to verify webhook: %w", err)

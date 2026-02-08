@@ -1,6 +1,7 @@
 package css
 
 import (
+	"context"
 	"os"
 	"strconv"
 	"strings"
@@ -29,16 +30,35 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager *ai.Manager) (*CSSEngine, 
 
 	// 2. 初始化RAG检索器
 	var ragRetriever *rag.Retriever
+	var kbService *kb.Service
 	if config.ConfidenceThreshold > 0 {
-		vectorStore := rag.NewVectorStore(db)
-		embedder := rag.NewEmbedder(aiManager)
-		ragRetriever = rag.NewRetriever(vectorStore, embedder)
-		hlog.Infof("[CSS] RAG retriever initialized")
+		vectorStore, err := rag.NewVectorStore(db)
+		if err != nil {
+			hlog.Warnf("[CSS] Failed to create vector store: %v", err)
+		} else {
+			_ = vectorStore  // Suppress unused warning
+			// Get AI client from manager
+			aiClient, err := aiManager.GetDefaultClient()
+			if err != nil {
+				hlog.Warnf("[CSS] Failed to get AI client: %v", err)
+			} else {
+				_ = rag.NewEmbedder(*aiClient)
+				kbService = kb.NewService(db)
+				ragRetriever, err = rag.NewRetriever(db, *aiClient, kbService)
+				if err != nil {
+					hlog.Warnf("[CSS] Failed to create RAG retriever: %v", err)
+				} else {
+					hlog.Infof("[CSS] RAG retriever initialized")
+				}
+			}
+		}
 	}
 
-	// 3. 初始化知识库服务
-	kbService := kb.NewService(db)
-	hlog.Infof("[CSS] Knowledge base service initialized")
+	// If KB service wasn't created yet, create it
+	if kbService == nil {
+		kbService = kb.NewService(db)
+		hlog.Infof("[CSS] Knowledge base service initialized")
+	}
 
 	// 4. 初始化核心引擎
 	engine := NewCSSEngine(aiManager, ragRetriever, convManager, config)
@@ -46,7 +66,7 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager *ai.Manager) (*CSSEngine, 
 
 	// 5. 初始化WebSocket管理器
 	wsManager := NewWSManager(engine)
-	go wsManager.Start()
+	go wsManager.Start(context.Background())
 	hlog.Infof("[CSS] WebSocket manager started")
 
 	hlog.Infof("[CSS] Customer service system initialized successfully")

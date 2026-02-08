@@ -25,8 +25,8 @@ type Chunk struct {
 	CreatedAt  string    `gorm:"type:datetime;autoCreateTime"`
 }
 
-// SearchResult 搜索结果
-type SearchResult struct {
+// VectorSearchResult 向量搜索结果
+type VectorSearchResult struct {
 	DocumentID string
 	Score      float64
 }
@@ -68,8 +68,8 @@ func (v *VectorStore) Store(ctx context.Context, documentID string, content stri
 }
 
 // Search 向量相似度搜索
-func (v *VectorStore) Search(ctx context.Context, queryVector []float32, topK int) ([]SearchResult, error) {
-	var results []SearchResult
+func (v *VectorStore) Search(ctx context.Context, queryVector []float32, topK int) ([]VectorSearchResult, error) {
+	var results []VectorSearchResult
 
 	// 使用余弦相似度搜索（pgvector支持）
 	// ORDER BY vector <=> ? DESC  余弦距离排序

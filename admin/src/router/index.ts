@@ -32,6 +32,18 @@ const routes: Array<RouteRecordRaw> = [
                 meta: { title: 'Posts', icon: 'Document' }
             },
             {
+                path: 'customerservice',
+                name: 'CustomerService',
+                component: () => import('../views/CustomerService.vue'),
+                meta: { title: '客服管理', icon: 'Headset' }
+            },
+            {
+                path: 'settings',
+                name: 'Settings',
+                component: () => import('../views/AdminSettings.vue'),
+                meta: { title: '系统设置', icon: 'Setting' }
+            },
+            {
                 path: 'web3',
                 name: 'Web3',
                 meta: { title: 'Web3', icon: 'Wallet' },

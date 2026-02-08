@@ -36,6 +36,16 @@
             <template #title>Posts</template>
           </el-menu-item>
           
+          <el-menu-item index="/customerservice" class="menu-item">
+            <el-icon><Headset /></el-icon>
+            <template #title>客服管理</template>
+          </el-menu-item>
+          
+          <el-menu-item index="/settings" class="menu-item">
+            <el-icon><Setting /></el-icon>
+            <template #title>系统设置</template>
+          </el-menu-item>
+          
           <el-sub-menu index="/web3" class="menu-item">
             <template #title>
               <el-icon><Wallet /></el-icon>
@@ -122,7 +132,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand } from '@element-plus/icons-vue'
+import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset } from '@element-plus/icons-vue'
 // import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import AIChat from '../components/ai/AIChat.vue'

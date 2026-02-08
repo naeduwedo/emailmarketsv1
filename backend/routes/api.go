@@ -56,7 +56,7 @@ func APIRoutes(app *framework.Application) {
 	// Customer Service (智能客服系统)
 	var csController *controllers.CustomerServiceController
 	if getConfigBool("CSS_ENABLED", false) {
-		engine, wsManager := css.InitCustomerServiceSystem(app.DB, manager)
+		engine, wsManager := css.InitCustomerServiceSystem(app.DB.DB, manager)
 		csController = controllers.NewCustomerServiceController()
 		csController.Init(engine, wsManager)
 	}
