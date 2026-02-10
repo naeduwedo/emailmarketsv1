@@ -9,6 +9,7 @@ import CustomerServiceDemo from './views/CustomerServiceDemo.vue'
 import Login from './views/Login.vue'
 import Register from './views/Register.vue'
 import Profile from './views/Profile.vue'
+import i18n from './locales'
 
 const routes = [
   { path: '/', component: Home },
@@ -33,4 +34,5 @@ const pinia = createPinia()
 createApp(App)
   .use(router)
   .use(pinia)
+  .use(i18n)
   .mount('#app')

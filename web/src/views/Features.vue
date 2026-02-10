@@ -80,6 +80,8 @@
 </template>
 
 <script setup lang="ts">
+// 功能特性页面 - 始终保持中文内容
+
 const features = [
   {
     badge: '高性能',

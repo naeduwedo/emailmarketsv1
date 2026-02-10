@@ -17,8 +17,7 @@
             <span>AideCMS</span>
           </div>
           <p class="description">
-            企业级 Go CMS 平台框架<br>
-            基于 CloudWeGo Hertz 的高性能解决方案
+            {{ $t('footer.description') }}
           </p>
           <div class="social-links">
             <a href="https://github.com/clarkzhu2020/aidecms" target="_blank" aria-label="GitHub">
@@ -30,42 +29,45 @@
         </div>
 
         <div class="footer-section">
-          <h3>产品</h3>
+          <h3>{{ $t('footer.product') }}</h3>
           <ul>
-            <li><router-link to="/features">功能特性</router-link></li>
-            <li><router-link to="/docs">文档</router-link></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/releases" target="_blank">版本发布</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/blob/main/README.md" target="_blank">快速开始</a></li>
+            <li><router-link to="/features">{{ $t('footer.features') }}</router-link></li>
+            <li><router-link to="/docs">{{ $t('footer.docs') }}</router-link></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/releases" target="_blank">{{ $t('footer.releases') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/blob/main/README.md" target="_blank">{{ $t('footer.quickStart') }}</a></li>
           </ul>
         </div>
 
         <div class="footer-section">
-          <h3>资源</h3>
+          <h3>{{ $t('footer.resources') }}</h3>
           <ul>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/tree/main/doc" target="_blank">API 文档</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/tree/main/example" target="_blank">示例代码</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/issues" target="_blank">问题反馈</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/discussions" target="_blank">社区讨论</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/tree/main/doc" target="_blank">{{ $t('footer.apiDocs') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/tree/main/example" target="_blank">{{ $t('footer.examples') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/issues" target="_blank">{{ $t('footer.issues') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/discussions" target="_blank">{{ $t('footer.discussions') }}</a></li>
           </ul>
         </div>
 
         <div class="footer-section">
-          <h3>关于</h3>
+          <h3>{{ $t('footer.about') }}</h3>
           <ul>
-            <li><a href="https://github.com/clarkzhu2020/aidecms" target="_blank">GitHub</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/blob/main/LICENSE" target="_blank">开源协议</a></li>
-            <li><a href="https://github.com/clarkzhu2020/aidecms/graphs/contributors" target="_blank">贡献者</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms" target="_blank">{{ $t('footer.github') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/blob/main/LICENSE" target="_blank">{{ $t('footer.license') }}</a></li>
+            <li><a href="https://github.com/clarkzhu2020/aidecms/graphs/contributors" target="_blank">{{ $t('footer.contributors') }}</a></li>
           </ul>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <p>&copy; 2025 AideCMS. All rights reserved.</p>
-        <p>Built with ❤️ using CloudWeGo Hertz & Go</p>
+        <p>{{ $t('footer.copyright') }}</p>
+        <p>{{ $t('footer.builtWith') }}</p>
       </div>
     </div>
   </footer>
 </template>
+
+<script setup lang="ts">
+</script>
 
 <style scoped>
 .footer {
@@ -95,6 +97,7 @@
 .footer-section .description {
   margin-bottom: 1.5rem;
   line-height: 1.6;
+  white-space: pre-line;
 }
 
 .footer-section h3 {

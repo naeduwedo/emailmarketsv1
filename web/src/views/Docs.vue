@@ -732,7 +732,7 @@ sess.Delete("key")
 sess.Clear()
 
 // 销毁会话
-sess.Destroy()</code></pre>
+sess.Destroy()}</code></pre>
                 </div>
 
                 <h3>配置项</h3>
@@ -1122,6 +1122,8 @@ curl http://localhost:8888/api/kucoin/ticker?symbol=BTC-USDT</code></pre>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+
+// 开发文档页面 - 始终保持中文内容
 
 const activeDocId = ref('quick-start')
 
