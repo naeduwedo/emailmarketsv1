@@ -142,6 +142,161 @@ func main() {
       </div>
     </section>
 
+    <!-- System Components Section -->
+    <section class="system-components">
+      <div class="container">
+        <div class="section-header" data-aos="fade-up">
+          <h2>企业级系统组件</h2>
+          <p>完整的生产就绪组件,开箱即用</p>
+        </div>
+
+        <div class="components-grid">
+          <div class="component-card" v-for="(comp, index) in systemComponents" :key="index" data-aos="fade-up" :data-aos-delay="index * 100">
+            <div class="component-icon" :class="comp.color">
+              <component :is="comp.icon" />
+            </div>
+            <h4>{{ comp.title }}</h4>
+            <p>{{ comp.desc }}</p>
+            <ul class="component-features">
+              <li v-for="(item, i) in comp.features" :key="i">{{ item }}</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart Customer Service Section -->
+    <section class="smart-customer-service">
+      <div class="service-bg">
+        <div class="glow glow-4"></div>
+      </div>
+      <div class="container">
+        <div class="service-content">
+          <div class="service-text" data-aos="fade-right">
+            <div class="badge featured">
+              <span class="pulse"></span>
+              新功能
+            </div>
+            <h2>智能客服系统</h2>
+            <p>基于 AI 和 RAG 技术的智能客服,支持多轮对话、知识库检索和智能转人工</p>
+            
+            <div class="service-features">
+              <div class="service-feature">
+                <div class="feature-icon-small">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2v20M2 12h20"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </div>
+                <div>
+                  <strong>RAG 检索增强</strong>
+                  <p>基于知识库的智能回答</p>
+                </div>
+              </div>
+              <div class="service-feature">
+                <div class="feature-icon-small">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  </svg>
+                </div>
+                <div>
+                  <strong>多轮对话</strong>
+                  <p>上下文智能理解与记忆</p>
+                </div>
+              </div>
+              <div class="service-feature">
+                <div class="feature-icon-small">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <div>
+                  <strong>置信度评估</strong>
+                  <p>智能判断回答可信度</p>
+                </div>
+              </div>
+              <div class="service-feature">
+                <div class="feature-icon-small">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                  </svg>
+                </div>
+                <div>
+                  <strong>智能转人工</strong>
+                  <p>低置信度时自动转接</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="service-actions">
+              <router-link to="/customer-service-demo" class="btn btn-primary">
+                体验智能客服
+              </router-link>
+              <router-link to="/docs#css-api" class="btn btn-outline">
+                查看文档
+              </router-link>
+            </div>
+          </div>
+          
+          <div class="service-demo" data-aos="fade-left">
+            <div class="chat-preview glass">
+              <div class="chat-header">
+                <div class="agent-avatar">🤖</div>
+                <div class="agent-info">
+                  <span class="agent-name">AI 智能助手</span>
+                  <span class="agent-status online">在线</span>
+                </div>
+              </div>
+              <div class="chat-messages">
+                <div class="message user">
+                  <span>如何使用产品A的功能？</span>
+                </div>
+                <div class="message assistant">
+                  <div class="message-content">
+                    <p>产品A的使用方法如下：</p>
+                    <p>1. 打开应用并登录</p>
+                    <p>2. 进入设置页面</p>
+                    <p>3. 选择产品A进行配置</p>
+                    <div class="confidence">
+                      <span>置信度: 92%</span>
+                      <div class="confidence-bar"><div class="fill high" style="width: 92%"></div></div>
+                    </div>
+                    <div class="sources">
+                      <span>📚 来源: 产品A使用指南</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats Section -->
+    <section class="stats-section">
+      <div class="container">
+        <div class="stats-grid">
+          <div class="stat-box" data-aos="fade-up" data-aos-delay="0">
+            <div class="stat-number">40+</div>
+            <div class="stat-text">CLI 命令</div>
+          </div>
+          <div class="stat-box" data-aos="fade-up" data-aos-delay="100">
+            <div class="stat-number">6</div>
+            <div class="stat-text">核心系统</div>
+          </div>
+          <div class="stat-box" data-aos="fade-up" data-aos-delay="200">
+            <div class="stat-number">10,000+</div>
+            <div class="stat-text">代码行数</div>
+          </div>
+          <div class="stat-box" data-aos="fade-up" data-aos-delay="300">
+            <div class="stat-number">100%</div>
+            <div class="stat-text">测试覆盖</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- CTA Section -->
     <section class="cta">
       <div class="cta-bg">
@@ -212,6 +367,67 @@ const features = [
     desc: 'JWT 认证、权限管理、限流保护，全方位保障系统安全',
     icon: h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
       h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' })
+    ])
+  }
+]
+
+const systemComponents = [
+  {
+    title: '事件系统',
+    desc: '灵活的事件驱动架构，支持同步/异步监听',
+    color: 'blue',
+    features: ['同步/异步监听', '优先级支持', '事件统计分析', '8种预定义事件'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' })
+    ])
+  },
+  {
+    title: '限流系统',
+    desc: '多种算法的限流保护，API 免受滥用',
+    color: 'purple',
+    features: ['Token Bucket', 'Sliding Window', 'Fixed Window', '全局/IP限流'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' })
+    ])
+  },
+  {
+    title: '健康检查',
+    desc: '完整的健康检查系统，K8s 原生支持',
+    color: 'green',
+    features: ['数据库检查', 'Redis检查', '内存监控', '磁盘空间检查'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M22 12h-4l-3 9L9 3l-3 9H2' })
+    ])
+  },
+  {
+    title: '邮件系统',
+    desc: '支持 SMTP、模板邮件、批量发送',
+    color: 'orange',
+    features: ['SMTP 发送', 'HTML 模板', '批量发送', '异步队列'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z' }),
+      h('polyline', { points: '22,6 12,13 2,6' })
+    ])
+  },
+  {
+    title: '存储系统',
+    desc: '本地存储、云存储(OSS/S3)支持',
+    color: 'cyan',
+    features: ['本地存储', '云存储集成', '文件管理', '自动分片'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }),
+      h('polyline', { points: '17 8 12 3 7 8' }),
+      h('line', { x1: 12, y1: 3, x2: 12, y2: 15 })
+    ])
+  },
+  {
+    title: '会话管理',
+    desc: 'Redis/内存存储的会话管理',
+    color: 'pink',
+    features: ['Redis 存储', '内存存储', '会话中间件', '自动过期'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('rect', { x: 3, y: 11, width: 18, height: 11, rx: 2, ry: 2 }),
+      h('path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' })
     ])
   }
 ]
@@ -566,6 +782,346 @@ const features = [
   font-size: 1.125rem;
 }
 
+/* System Components Section */
+.system-components {
+  padding: 100px 0;
+  background: var(--bg-secondary);
+}
+
+.components-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+.component-card {
+  background: var(--bg-color);
+  padding: 2rem;
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.component-card:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-xl);
+  border-color: var(--primary-color);
+}
+
+.component-icon {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: white;
+  margin-bottom: 1.5rem;
+}
+
+.component-icon.blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+.component-icon.purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.component-icon.green { background: linear-gradient(135deg, #10b981, #059669); }
+.component-icon.orange { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.component-icon.cyan { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+.component-icon.pink { background: linear-gradient(135deg, #ec4899, #db2777); }
+
+.component-card h4 {
+  font-size: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.component-card p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  margin-bottom: 1.5rem;
+}
+
+.component-features {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.component-features li {
+  padding: 4px 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.component-features li::before {
+  content: '•';
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+/* Smart Customer Service Section */
+.smart-customer-service {
+  position: relative;
+  padding: 100px 0;
+  overflow: hidden;
+}
+
+.service-bg {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-color);
+  z-index: -1;
+}
+
+.glow-4 {
+  top: 30%;
+  right: -10%;
+  width: 500px;
+  height: 500px;
+  background: var(--primary-color);
+  opacity: 0.08;
+}
+
+.service-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4rem;
+  align-items: center;
+}
+
+.service-text .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(118, 75, 162, 0.15));
+  color: var(--primary-color);
+  border-radius: 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+}
+
+.service-text h2 {
+  font-size: 2.5rem;
+  margin-bottom: 1rem;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.service-text > p {
+  font-size: 1.125rem;
+  color: var(--text-secondary);
+  margin-bottom: 2.5rem;
+  line-height: 1.7;
+}
+
+.service-features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.service-feature {
+  display: flex;
+  gap: 12px;
+}
+
+.feature-icon-small {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(99, 102, 241, 0.1);
+  border-radius: 10px;
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+.service-feature strong {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.service-feature p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.service-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+/* Chat Preview */
+.chat-preview {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-xl);
+  border: 1px solid var(--border-color);
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: white;
+}
+
+.agent-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.agent-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.agent-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.agent-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #52c41a;
+  border-radius: 50%;
+}
+
+.chat-messages {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.message {
+  max-width: 80%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.message.user {
+  background: #667eea;
+  color: white;
+  align-self: flex-end;
+  border-radius: 12px 12px 0 12px;
+}
+
+.message.assistant {
+  background: #f5f5f5;
+  color: var(--text-primary);
+  align-self: flex-start;
+  border-radius: 12px 12px 12px 0;
+}
+
+.message-content p {
+  margin: 0 0 8px 0;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.confidence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.confidence-bar {
+  flex: 1;
+  height: 4px;
+  background: #e5e5e5;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.confidence-bar .fill {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.confidence-bar .fill.high {
+  background: #52c41a;
+}
+
+.sources {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border-left: 3px solid #1890ff;
+}
+
+/* Stats Section */
+.stats-section {
+  padding: 80px 0;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  color: white;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+}
+
+.stat-box {
+  text-align: center;
+  padding: 2rem;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+}
+
+.stat-number {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+}
+
+.stat-text {
+  font-size: 0.95rem;
+  opacity: 0.9;
+}
+
 /* Responsive */
 @media (max-width: 968px) {
   .hero .container {
@@ -584,6 +1140,23 @@ const features = [
   .highlights-grid, .features-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
+  .components-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .service-content {
+    grid-template-columns: 1fr;
+    gap: 3rem;
+  }
+
+  .service-features {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 640px) {
@@ -591,12 +1164,20 @@ const features = [
     font-size: 2.5rem;
   }
 
-  .highlights-grid, .features-grid {
+  .highlights-grid, .features-grid, .components-grid {
     grid-template-columns: 1fr;
+  }
+
+  .service-actions {
+    flex-direction: column;
   }
 
   .cta-actions {
     flex-direction: column;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

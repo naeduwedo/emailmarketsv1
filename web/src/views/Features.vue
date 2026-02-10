@@ -114,6 +114,32 @@ for chunk := range stream {
 }`
   },
   {
+    badge: '智能客服',
+    title: 'RAG 智能客服系统',
+    description: '基于 AI 和 RAG 技术的智能客服，支持知识库检索和多轮对话',
+    items: [
+      'RAG 检索增强生成',
+      '多轮对话上下文管理',
+      '置信度智能评估',
+      '自动转人工客服',
+      'WebSocket 实时通讯'
+    ],
+    code: `// 发送问题
+POST /api/css/question
+{
+  "session_id": "uuid",
+  "question": "如何使用产品A？"
+}
+
+// 响应
+{
+  "answer": "产品A的使用方法如下...",
+  "confidence": 0.85,
+  "sources": [...],
+  "actions": ["查看文档"]
+}`
+  },
+  {
     badge: '任务调度',
     title: '强大的任务调度系统',
     description: '完整的任务调度解决方案，支持 Cron 表达式和便捷方法',
@@ -156,6 +182,63 @@ queue.Process("send-email", func(job *Job) {
 })`
   },
   {
+    badge: '事件系统',
+    title: '事件驱动架构',
+    description: '灵活的事件系统，支持同步/异步监听器和优先级',
+    items: [
+      '同步和异步监听器',
+      '优先级支持 (1-10)',
+      '8种预定义事件',
+      '事件统计分析'
+    ],
+    code: `// 注册监听器
+event.Listen("user.created", func(e Event) {
+  sendWelcomeEmail(e.Data)
+}, event.WithPriority(10))
+
+event.Dispatch("user.created", userData)
+event.DispatchAsync("user.created", userData)`
+  },
+  {
+    badge: '限流保护',
+    title: '多算法限流系统',
+    description: '支持多种限流算法，全方位保护 API 免受滥用',
+    items: [
+      'Token Bucket 令牌桶',
+      'Sliding Window 滑动窗口',
+      'Fixed Window 固定窗口',
+      '全局/IP/用户限流'
+    ],
+    code: `// 创建限流器
+limiter := ratelimit.NewTokenBucket(100, time.Second)
+
+// 使用中间件
+api.Use(ratelimit.GlobalMiddleware(1000, time.Minute))
+api.Use(ratelimit.IPMiddleware(10, time.Second))
+api.Use(ratelimit.UserMiddleware(100, time.Hour))`
+  },
+  {
+    badge: '健康检查',
+    title: '完整的健康检查',
+    description: '支持 Kubernetes 原生的健康检查系统',
+    items: [
+      '数据库连接检查',
+      'Redis 连接检查',
+      '内存监控',
+      '磁盘空间检查',
+      '外部服务检查'
+    ],
+    code: `checker := health.NewChecker()
+
+checker.AddCheck("database", &health.DatabaseCheck{DB: db})
+checker.AddCheck("redis", &health.RedisCheck{Client: redis})
+
+result := checker.Check(ctx)
+if result.IsHealthy() {
+  fmt.Println("系统健康")
+}`
+  },
+  {
     badge: 'Web3 集成',
     title: '区块链与 Web3 支持',
     description: '内置多链支持，轻松实现链上数据交互',
@@ -182,29 +265,18 @@ transaction, _ := manager.GetTransaction(ctx, web3.Bitcoin, txHash)`
     code: `client := exchange.NewClient("coinbase", apiKey, apiSecret)
 balance, _ := client.GetBalance(ctx)
 price, _ := client.GetTicker(ctx, "BTC-USD")`
-  },
-  {
-    badge: '事件系统',
-    title: '事件驱动架构',
-    description: '灵活的事件系统，支持同步/异步监听器和优先级',
-    items: [
-      '同步和异步监听器',
-      '优先级支持',
-      '事件统计分析'
-    ],
-    code: `// 注册监听器
-event.Listen("user.created", func(e Event) {
-  sendWelcomeEmail(e.Data)
-}, event.WithPriority(10))
-
-event.Dispatch("user.created", userData)
-event.DispatchAsync("user.created", userData)`
   }
 ]
 
 const comparisonData = [
   { feature: '高性能架构', aidecms: true, traditional: false },
   { feature: 'AI 原生集成', aidecms: true, traditional: false },
+  { feature: '智能客服系统', aidecms: true, traditional: false },
+  { feature: '任务调度系统', aidecms: true, traditional: false },
+  { feature: '队列系统', aidecms: true, traditional: false },
+  { feature: '事件系统', aidecms: true, traditional: false },
+  { feature: '限流保护', aidecms: true, traditional: false },
+  { feature: '健康检查', aidecms: true, traditional: false },
   { feature: 'Web3 & 交易所支持', aidecms: true, traditional: true },
   { feature: '模块化设计', aidecms: true, traditional: true },
   { feature: '开箱即用', aidecms: true, traditional: false },

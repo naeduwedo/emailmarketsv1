@@ -215,9 +215,10 @@ onMounted(() => {
 
 <style scoped>
 .customer-service-demo {
+  padding-top: 90px;
   min-height: 100vh;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  padding: 40px 20px;
+  padding-bottom: 40px;
 }
 
 .demo-header {

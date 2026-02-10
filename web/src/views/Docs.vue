@@ -240,6 +240,512 @@ q.Process("send-email", func(job *queue.Job) error {
                 </div>
               </div>
 
+              <!-- 队列系统 -->
+              <div id="event-system" class="doc-section">
+                <h2>事件系统</h2>
+                <p>强大的事件驱动架构,支持同步/异步事件监听。</p>
+
+                <h3>核心特性</h3>
+                <ul>
+                  <li>同步监听器 - 阻塞执行</li>
+                  <li>异步监听器 - Worker Pool 并发</li>
+                  <li>优先级支持 - 1-10 级别</li>
+                  <li>预定义事件 - 8 种常用事件</li>
+                  <li>自定义事件 - 灵活扩展</li>
+                </ul>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/event"
+
+// 获取全局调度器
+dispatcher := event.GetGlobalDispatcher()
+
+// 定义事件
+type UserCreatedEvent struct {
+    UserID    uint
+    Email     string
+    CreatedAt time.Time
+}
+
+// 监听事件
+dispatcher.Listen("user.created", func(evt interface{}) {
+    userEvt := evt.(*UserCreatedEvent)
+    fmt.Printf("用户创建: %s\n", userEvt.Email)
+}, event.WithPriority(5))
+
+// 触发事件
+dispatcher.Dispatch("user.created", &UserCreatedEvent{
+    UserID: 123,
+    Email:  "user@example.com",
+})</code></pre>
+                </div>
+              </div>
+
+              <!-- 限流系统 -->
+              <div id="rate-limit" class="doc-section">
+                <h2>限流系统</h2>
+                <p>支持多种算法的限流系统,保护 API 免受滥用。</p>
+
+                <h3>支持的算法</h3>
+                <ul>
+                  <li><strong>Token Bucket (令牌桶)</strong> - 适合平滑限流</li>
+                  <li><strong>Sliding Window (滑动窗口)</strong> - 精确的速率控制</li>
+                  <li><strong>Fixed Window (固定窗口)</strong> - 简单高效</li>
+                </ul>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/ratelimit"
+
+// 创建令牌桶限流器 (100请求/秒)
+limiter := ratelimit.NewTokenBucket(100, time.Second)
+
+// Hertz 中间件
+func RateLimitMiddleware() app.HandlerFunc {
+    limiter := ratelimit.NewTokenBucket(100, time.Second)
+    return func(ctx context.Context, c *app.RequestContext) {
+        if !limiter.Allow(c.GetString("client_ip")) {
+            c.JSON(429, map[string]string{"error": "Too Many Requests"})
+            c.Abort()
+            return
+        }
+        c.Next(ctx)
+    }
+}</code></pre>
+                </div>
+
+                <h3>中间件使用</h3>
+                <div class="code-block">
+                  <pre><code>// 全局限流
+api.Use(ratelimit.GlobalMiddleware(1000, time.Minute))
+
+// IP 限流
+api.Use(ratelimit.IPMiddleware(10, time.Second))
+
+// 用户限流
+api.Use(ratelimit.UserMiddleware(100, time.Hour))</code></pre>
+                </div>
+              </div>
+
+              <!-- 健康检查 -->
+              <div id="health-check" class="doc-section">
+                <h2>健康检查</h2>
+                <p>完整的健康检查系统,支持 Kubernetes 集成。</p>
+
+                <h3>内置检查器</h3>
+                <ul>
+                  <li>Database Checker - 数据库连接检查</li>
+                  <li>Redis Checker - Redis 连接检查</li>
+                  <li>Memory Checker - 内存使用监控</li>
+                  <li>Disk Checker - 磁盘空间监控</li>
+                  <li>HTTP Checker - 外部服务检查</li>
+                </ul>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/health"
+
+// 创建健康检查器
+checker := health.NewChecker()
+
+// 添加检查项
+checker.AddCheck("database", &health.DatabaseCheck{
+    DB: db.DB,
+})
+
+checker.AddCheck("redis", &health.RedisCheck{
+    Client: redis.Client,
+})
+
+checker.AddCheck("memory", &health.MemoryCheck{
+    Threshold: 90 * 1024 * 1024 * 1024, // 90GB
+})
+
+// 执行检查
+result := checker.Check(context.Background())
+if result.IsHealthy() {
+    fmt.Println("系统健康")
+} else {
+    fmt.Printf("系统异常: %v\n", result.Unhealthy())
+}</code></pre>
+                </div>
+
+                <h3>HTTP 端点</h3>
+                <div class="code-block">
+                  <pre><code>// /health - 基本健康检查
+// /health/ready - Readiness Probe
+// /health/live - Liveness Probe
+// /health/detailed - 详细检查结果
+
+r.GET("/health", func(ctx context.Context, c *app.RequestContext) {
+    result := checker.Check(ctx)
+    status := 200
+    if !result.IsHealthy() {
+        status = 503
+    }
+    c.JSON(status, result)
+})</code></pre>
+                </div>
+              </div>
+
+              <!-- API 参考 -->
+              <div id="api-reference" class="doc-section">
+                <h2>API 开发</h2>
+                <p>基于 Hertz 框架的强大 API 开发支持。</p>
+
+                <h3>路由定义</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/cloudwego/hertz/pkg/app/server"
+
+func RegisterAPIRoutes(h *server.Hertz) {
+    api := h.Group("/api")
+    {
+        api.GET("/users", userController.Index)
+        api.POST("/users", userController.Store)
+        api.GET("/users/:id", userController.Show)
+        api.PUT("/users/:id", userController.Update)
+        api.DELETE("/users/:id", userController.Delete)
+    }
+}</code></pre>
+                </div>
+
+                <h3>请求验证</h3>
+                <div class="code-block">
+                  <pre><code>type CreateUserRequest struct {
+    Name     string `json:"name" validate:"required,min=3"`
+    Email    string `json:"email" validate:"required,email"`
+    Password string `json:"password" validate:"required,min=8"`
+}
+
+func (c *UserController) Store(ctx context.Context, hCtx *app.RequestContext) {
+    var req CreateUserRequest
+    if err := hCtx.BindAndValidate(&req); err != nil {
+        hCtx.JSON(400, map[string]string{"error": err.Error()})
+        return
+    }
+    // 处理请求...
+}</code></pre>
+                </div>
+
+                <h3>中间件</h3>
+                <div class="code-block">
+                  <pre><code>// 认证中间件
+func AuthMiddleware() app.HandlerFunc {
+    return func(ctx context.Context, hCtx *app.RequestContext) {
+        token := hCtx.GetHeader("Authorization")
+        if token == "" {
+            hCtx.AbortWithStatusJSON(401, map[string]string{
+                "error": "Unauthorized",
+            })
+            return
+        }
+        // 验证 token...
+        hCtx.Next(ctx)
+    }
+}
+
+// CORS 中间件
+func CORSMiddleware() app.HandlerFunc {
+    return func(ctx context.Context, hCtx *app.RequestContext) {
+        hCtx.Header("Access-Control-Allow-Origin", "*")
+        hCtx.Header("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE")
+        hCtx.Header("Access-Control-Allow-Headers", "Content-Type,Authorization")
+        if hCtx.Request.Method() == "OPTIONS" {
+            hCtx.AbortWithStatus(204)
+            return
+        }
+        hCtx.Next(ctx)
+    }
+}</code></pre>
+                </div>
+              </div>
+
+              <!-- 智能客服 API -->
+              <div id="css-api" class="doc-section">
+                <h2>智能客服 API</h2>
+                <p>基于 AI 的智能客服系统,支持 RAG 检索和多轮对话。</p>
+
+                <h3>核心功能</h3>
+                <ul>
+                  <li>RAG 检索增强生成</li>
+                  <li>多轮对话上下文管理</li>
+                  <li>置信度评估</li>
+                  <li>智能转人工</li>
+                  <li>WebSocket 实时通讯</li>
+                </ul>
+
+                <h3>API 端点</h3>
+                <div class="code-block">
+                  <pre><code>// WebSocket 连接
+GET /api/css/ws?session_id={id}&channel=web
+
+// 发送问题
+POST /api/css/question
+{
+    "session_id": "uuid",
+    "question": "如何使用产品A？",
+    "channel": "web"
+}
+
+// 获取对话历史
+GET /api/css/history/{session_id}
+
+// 关闭会话
+POST /api/css/session/{session_id}/close
+
+// 获取系统状态
+GET /api/css/status</code></pre>
+                </div>
+
+                <h3>响应格式</h3>
+                <div class="code-block">
+                  <pre><code>{
+    "success": true,
+    "data": {
+        "session_id": "uuid",
+        "answer": "产品A的使用方法如下...",
+        "confidence": 0.85,
+        "sources": [{
+            "document_id": "doc-001",
+            "title": "产品A使用指南",
+            "relevance": 0.92,
+            "snippet": "产品A是一款智能办公软件..."
+        }],
+        "actions": ["查看详细文档", "联系技术支持"],
+        "duration": 1250,
+        "timestamp": 1707331200
+    }
+}</code></pre>
+                </div>
+
+                <h3>配置项</h3>
+                <div class="code-block">
+                  <pre><code>CSS_ENABLED=true                          # 启用客服系统
+CSS_DEFAULT_MODEL=qianwen                 # 默认AI模型
+CSS_TEMPERATURE=0.7                        # 温度参数
+CSS_MAX_TOKENS=1000                        # 最大Token数
+CSS_TOP_K=5                                # RAG检索Top-K
+CSS_CONFIDENCE_THRESHOLD=0.6               # 置信度阈值
+CSS_TRANSFER_ON_LOW_CONFIDENCE=true        # 低置信度时转接
+CSS_TRANSFER_KEYWORDS=投诉,退款,人工,转接   # 转接关键词
+CSS_SESSION_TIMEOUT=1800                   # 会话超时(秒)</code></pre>
+                </div>
+              </div>
+
+              <!-- 数据库 -->
+              <div id="database" class="doc-section">
+                <h2>数据库</h2>
+                <p>支持 MySQL、PostgreSQL、SQLite 多种数据库。</p>
+
+                <h3>模型定义</h3>
+                <div class="code-block">
+                  <pre><code>package models
+
+import "gorm.io/gorm"
+import "time"
+
+type User struct {
+    ID        uint           `gorm:"primaryKey" json:"id"`
+    Name      string         `gorm:"size:100;not null" json:"name"`
+    Email     string         `gorm:"size:100;uniqueIndex" json:"email"`
+    Password  string         `gorm:"size:255;not null" json:"-"`
+    Status    string         `gorm:"size:20;default:active" json:"status"`
+    CreatedAt time.Time      `json:"created_at"`
+    UpdatedAt time.Time      `json:"updated_at"`
+    DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+// 自动迁移
+func AutoMigrate(db *gorm.DB) {
+    db.AutoMigrate(&User{})
+}</code></pre>
+                </div>
+
+                <h3>查询操作</h3>
+                <div class="code-block">
+                  <pre><code>// 查询所有
+var users []User
+db.Find(&users)
+
+// 条件查询
+db.Where("name = ?", "John").First(&user)
+
+// 分页查询
+db.Offset((page - 1) * pageSize).Limit(pageSize).Find(&users)
+
+// 关联查询
+db.Preload("Posts").First(&user)
+
+// 事务
+db.Transaction(func(tx *gorm.DB) error {
+    if err := tx.Create(&user).Error; err != nil {
+        return err
+    }
+    return tx.Create(&profile).Error
+})</code></pre>
+                </div>
+              </div>
+
+              <!-- 邮件系统 -->
+              <div id="mail-system" class="doc-section">
+                <h2>邮件系统</h2>
+                <p>支持 SMTP、模板邮件、批量发送和异步队列。</p>
+
+                <h3>发送简单邮件</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/mail"
+
+// 发送邮件
+err := mail.Send(mail.Email{
+    To:      "user@example.com",
+    Subject: "欢迎注册",
+    Body:    "感谢您注册我们的服务！",
+})</code></pre>
+                </div>
+
+                <h3>模板邮件</h3>
+                <div class="code-block" v-pre>
+                  <pre><code>// 定义模板
+const welcomeTemplate = `<!DOCTYPE html>
+<html>
+<body>
+    <h1>欢迎, {{.Name}}!</h1>
+    <p>感谢您注册 {{.AppName}}。</p>
+</body>
+</html>`
+
+// 发送模板邮件
+err := mail.SendTemplate(mail.Email{
+    To:       "user@example.com",
+    Subject:  "欢迎注册",
+    Template: welcomeTemplate,
+    Data: map[string]interface{}{
+        "Name":    "John",
+        "AppName": "AideCMS",
+    },
+})</code></pre>
+                </div>
+
+                <h3>配置项</h3>
+                <div class="code-block">
+                  <pre><code>MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your@email.com
+MAIL_PASSWORD=your-password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=noreply@example.com
+MAIL_FROM_NAME=AideCMS</code></pre>
+                </div>
+              </div>
+
+              <!-- 存储系统 -->
+              <div id="storage-system" class="doc-section">
+                <h2>存储系统</h2>
+                <p>支持本地存储、云存储(OSS/S3)、文件上传和管理。</p>
+
+                <h3>文件上传</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/storage"
+
+// 上传文件
+file, err := c.FormFile("file")
+if err != nil {
+    return err
+}
+
+// 保存文件
+url, err := storage.Upload(file, "uploads/")
+if err != nil {
+    return err
+}
+
+// 返回文件 URL
+c.JSON(200, map[string]string{
+    "url": url,
+})</code></pre>
+                </div>
+
+                <h3>文件管理</h3>
+                <div class="code-block">
+                  <pre><code>// 删除文件
+err := storage.Delete("uploads/image.jpg")
+
+// 获取文件信息
+info, err := storage.Info("uploads/image.jpg")
+
+// 列出目录
+files, err := storage.List("uploads/")</code></pre>
+                </div>
+
+                <h3>配置项</h3>
+                <div class="code-block">
+                  <pre><code>STORAGE_DRIVER=local
+STORAGE_ROOT=./storage
+STORAGE_URL_PREFIX=/storage
+
+# 云存储配置
+STORAGE_DRIVER=s3
+STORAGE_S3_BUCKET=my-bucket
+STORAGE_S3_REGION=us-east-1
+STORAGE_S3_ACCESS_KEY=xxx
+STORAGE_S3_SECRET_KEY=xxx</code></pre>
+                </div>
+              </div>
+
+              <!-- 会话管理 -->
+              <div id="session-system" class="doc-section">
+                <h2>会话管理</h2>
+                <p>支持 Redis 和内存存储的会话管理系统。</p>
+
+                <h3>会话中间件</h3>
+                <div class="code-block">
+                  <pre><code>import "github.com/clarkzhu2020/aidecms/pkg/session"
+
+// 使用会话中间件
+r.Use(session.Middleware())
+
+// 在控制器中使用
+func (c *UserController) Login(ctx context.Context, hCtx *app.RequestContext) {
+    sess := session.FromContext(hCtx)
+    sess.Set("user_id", 123)
+    sess.Set("role", "admin")
+    sess.Save()
+}</code></pre>
+                </div>
+
+                <h3>会话操作</h3>
+                <div class="code-block">
+                  <pre><code>// 获取会话
+sess := session.FromContext(hCtx)
+
+// 设置值
+sess.Set("key", "value")
+
+// 获取值
+value := sess.Get("key")
+
+// 删除值
+sess.Delete("key")
+
+// 清空会话
+sess.Clear()
+
+// 销毁会话
+sess.Destroy()</code></pre>
+                </div>
+
+                <h3>配置项</h3>
+                <div class="code-block">
+                  <pre><code>SESSION_DRIVER=redis
+SESSION_LIFETIME=7200        # 会话有效期(秒)
+SESSION_PREFIX=session_
+SESSION_COOKIE_NAME=sess_id
+SESSION_SECURE=true           # HTTPS only
+SESSION_HTTPONLY=true</code></pre>
+                </div>
+              </div>
+
             </div>
           </main>
         </div>
@@ -255,7 +761,7 @@ const activeDocId = ref('quick-start')
 
 const docsSections = [
   {
-    title: '入门',
+    title: '快速开始',
     items: [
       { title: '快速开始', id: 'quick-start' }
     ]
@@ -272,7 +778,26 @@ const docsSections = [
     title: '系统组件',
     items: [
       { title: '任务调度', id: 'task-schedule' },
-      { title: '队列系统', id: 'queue-system' }
+      { title: '队列系统', id: 'queue-system' },
+      { title: '事件系统', id: 'event-system' },
+      { title: '限流系统', id: 'rate-limit' },
+      { title: '健康检查', id: 'health-check' }
+    ]
+  },
+  {
+    title: 'API 参考',
+    items: [
+      { title: 'API 开发', id: 'api-reference' },
+      { title: '智能客服 API', id: 'css-api' }
+    ]
+  },
+  {
+    title: '其他功能',
+    items: [
+      { title: '数据库', id: 'database' },
+      { title: '邮件系统', id: 'mail-system' },
+      { title: '存储系统', id: 'storage-system' },
+      { title: '会话管理', id: 'session-system' }
     ]
   }
 ]

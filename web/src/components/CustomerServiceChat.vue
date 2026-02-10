@@ -537,7 +537,7 @@ onUnmounted(() => {
   bottom: 20px;
   right: 20px;
   width: 400px;
-  height: 600px;
+  max-height: calc(100vh - 100px);
   background: white;
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
