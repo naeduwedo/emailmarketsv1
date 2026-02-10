@@ -265,6 +265,95 @@ transaction, _ := manager.GetTransaction(ctx, web3.Bitcoin, txHash)`
     code: `client := exchange.NewClient("coinbase", apiKey, apiSecret)
 balance, _ := client.GetBalance(ctx)
 price, _ := client.GetTicker(ctx, "BTC-USD")`
+  },
+  {
+    badge: '多邮件服务器',
+    title: '企业级邮件系统',
+    description: '支持多邮件服务器配置，自动故障切换、负载均衡和健康检查',
+    items: [
+      '自动故障切换',
+      '轮询/优先级/权重模式',
+      '智能封禁检测',
+      '批量发送优化',
+      '健康检查与恢复'
+    ],
+    code: `// 发送邮件，自动选择服务器
+multiMail.Send(&Email{
+  To:      []string{"user@example.com"},
+  Subject: "Welcome",
+  Body:    "Welcome message",
+})
+
+// 批量发送，自动负载均衡
+multiMail.SendBulk([]*Email{
+  {To: []string{"user1@example.com"}, Subject: "A"},
+  {To: []string{"user2@example.com"}, Subject: "B"},
+})`
+  },
+  {
+    badge: '支付网关',
+    title: '完整支付解决方案',
+    description: '集成 Stripe、PayPal、MoonPay、Coinbase Commerce 等主流支付网关',
+    items: [
+      'Stripe 支付处理',
+      'PayPal 在线支付',
+      'MoonPay 加密货币购买',
+      'Coinbase Commerce',
+      'Webhook 通知处理',
+      '沙盒/生产环境'
+    ],
+    code: `// Stripe 支付
+stripe.CreatePaymentIntent(&PaymentIntent{
+  Amount:   1000,  // $10.00
+  Currency: "usd",
+  OrderID:  "ORDER-001",
+})
+
+// PayPal 支付
+paypal.CreateOrder(&Order{
+  Amount:    99.99,
+  Currency:  "USD",
+  ReturnURL: "/success",
+})
+
+// MoonPay 加密货币购买
+moonPay.CreateTransaction(&Transaction{
+  BaseAmount:      100.00,
+  BaseCurrency:    "USD",
+  CurrencyCode:    "BTC",
+  WalletAddress:   "0x...",
+})`
+  },
+  {
+    badge: 'KuCoin',
+    title: 'KuCoin 交易所全功能支持',
+    description: '完整的 KuCoin 交易所功能，包括订单管理、账户查询和市场数据',
+    items: [
+      '订单管理 - 创建/查询/取消',
+      '账户管理 - 余额/同步/快照',
+      '市场数据 - Ticker/订单簿/K线',
+      '限价/市价/止损单',
+      'HMAC SHA256 签名',
+      '余额历史快照'
+    ],
+    code: `// 创建 KuCoin 订单
+kuCoin.CreateOrder(&Order{
+  ClientOid:   "buy-btc-001",
+  Symbol:      "BTC-USDT",
+  Side:        "buy",
+  Type:        "limit",
+  Price:       "45000.00",
+  Size:        "0.001",
+  TimeInForce: "GTC",
+})
+
+// 获取账户余额
+accounts := kuCoin.GetAccounts("USDT", "trade")
+
+// 获取市场数据
+ticker := kuCoin.GetTicker("BTC-USDT")
+orderbook := kuCoin.GetOrderBook("BTC-USDT")
+klines := kuCoin.GetKlines("BTC-USDT", "1hour")`
   }
 ]
 
@@ -277,6 +366,8 @@ const comparisonData = [
   { feature: '事件系统', aidecms: true, traditional: false },
   { feature: '限流保护', aidecms: true, traditional: false },
   { feature: '健康检查', aidecms: true, traditional: false },
+  { feature: '多邮件服务器', aidecms: true, traditional: false },
+  { feature: '支付网关集成', aidecms: true, traditional: false },
   { feature: 'Web3 & 交易所支持', aidecms: true, traditional: true },
   { feature: '模块化设计', aidecms: true, traditional: true },
   { feature: '开箱即用', aidecms: true, traditional: false },

@@ -746,6 +746,372 @@ SESSION_HTTPONLY=true</code></pre>
                 </div>
               </div>
 
+              <!-- 多邮件服务器 -->
+              <div id="multi-mail" class="doc-section">
+                <h2>多邮件服务器</h2>
+                <p>支持多邮件服务器配置，提供自动故障切换、负载均衡和健康检查功能。</p>
+
+                <h3>核心特性</h3>
+                <ul>
+                  <li>自动故障切换 - 当服务器不可用时自动切换</li>
+                  <li>负载均衡 - 支持轮询、优先级、权重模式</li>
+                  <li>健康检查 - 实时监控服务器状态</li>
+                  <li>智能封禁检测 - 自动识别限流和封禁</li>
+                  <li>批量发送优化 - 群发自动分配到多服务器</li>
+                </ul>
+
+                <h3>配置示例</h3>
+                <div class="code-block">
+                  <pre><code># 多服务器配置
+MAIL_FAILOVER_ENABLED=true
+MAIL_LOAD_BALANCE_MODE=round_robin  # round_robin, priority, weighted
+MAIL_HEALTH_CHECK_INTERVAL=60
+
+# 多服务器JSON配置
+MAIL_SERVERS=[
+  {
+    "id": "gmail_primary",
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "username": "user@gmail.com",
+    "password": "password",
+    "encryption": "tls",
+    "from_name": "Your Company",
+    "from_email": "user@gmail.com",
+    "enabled": true,
+    "priority": 1,
+    "weight": 10
+  },
+  {
+    "id": "outlook_secondary",
+    "host": "smtp-mail.outlook.com",
+    "port": 587,
+    "username": "user@outlook.com",
+    "password": "password",
+    "encryption": "tls",
+    "from_name": "Your Company",
+    "from_email": "user@outlook.com",
+    "enabled": true,
+    "priority": 2,
+    "weight": 8
+  }
+]</code></pre>
+                </div>
+
+                <h3>API 端点</h3>
+                <div class="code-block">
+                  <pre><code>// 发送邮件
+POST /api/multi-mail/send
+
+// 批量发送
+POST /api/multi-mail/send-bulk
+
+// 获取服务器状态
+GET /api/multi-mail/servers
+
+// 检查服务器健康
+GET /api/multi-mail/server/health?server_id=gmail_primary
+
+// 封禁/解封服务器
+POST /api/multi-mail/server/ban
+POST /api/multi-mail/server/unban
+
+// 测试所有服务器
+GET /api/multi-mail/test</code></pre>
+                </div>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>// 发送单封邮件
+curl -X POST http://localhost:8888/api/multi-mail/send \
+  -H "Content-Type: application/json" \
+  -d '{
+    "to": ["user@example.com"],
+    "subject": "测试邮件",
+    "body": "这是一封测试邮件"
+  }'
+
+// 批量发送
+curl -X POST http://localhost:8888/api/multi-mail/send-bulk \
+  -H "Content-Type: application/json" \
+  -d '{
+    "emails": [
+      {"to": ["user1@example.com"], "subject": "主题1", "body": "内容1"},
+      {"to": ["user2@example.com"], "subject": "主题2", "body": "内容2"}
+    ]
+  }'</code></pre>
+                </div>
+              </div>
+
+              <!-- 支付网关 -->
+              <div id="payment-gateways" class="doc-section">
+                <h2>支付网关集成</h2>
+                <p>集成多种主流支付网关，包括 Stripe、PayPal、MoonPay、Coinbase Commerce 等。</p>
+
+                <h3>支持的支付网关</h3>
+                <ul>
+                  <li><strong>Stripe</strong> - 全球领先的在线支付处理平台</li>
+                  <li><strong>PayPal</strong> - 最受欢迎的在线支付解决方案</li>
+                  <li><strong>MoonPay</strong> - 加密货币购买服务</li>
+                  <li><strong>Coinbase Commerce</strong> - 加密货币支付和交易</li>
+                </ul>
+
+                <h3>Stripe 集成</h3>
+                <div class="code-block">
+                  <pre><code># Stripe 配置
+STRIPE_ENABLED=true
+STRIPE_SECRET_KEY=sk_test_your_secret_key
+STRIPE_PUBLISHABLE_KEY=pk_test_your_publishable_key
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret</code></pre>
+                </div>
+
+                <h3>Stripe API</h3>
+                <div class="code-block">
+                  <pre><code>// 创建支付意图
+POST /api/stripe/payments/intent
+
+// 确认支付
+POST /api/stripe/payments/{paymentIntentID}/confirm
+
+// 退款
+POST /api/stripe/payments/{id}/refund
+
+// Webhook 处理
+POST /api/stripe/webhook</code></pre>
+                </div>
+
+                <h3>PayPal 集成</h3>
+                <div class="code-block">
+                  <pre><code># PayPal 配置
+PAYPAL_ENABLED=true
+PAYPAL_CLIENT_ID=your_client_id
+PAYPAL_CLIENT_SECRET=your_client_secret
+PAYPAL_MODE=sandbox  # sandbox 或 live</code></pre>
+                </div>
+
+                <h3>PayPal API</h3>
+                <div class="code-block">
+                  <pre><code>// 创建支付订单
+POST /api/payments
+
+// 获取支付详情
+GET /api/payments/{id}
+
+// 捕获支付
+POST /api/payments/capture/{paypal_order_id}
+
+// 退款
+POST /api/payments/{payment_id}/refund</code></pre>
+                </div>
+
+                <h3>MoonPay 集成（加密货币）</h3>
+                <div class="code-block">
+                  <pre><code># MoonPay 配置
+MOONPAY_ENABLED=true
+MOONPAY_API_KEY=your_api_key
+MOONPAY_SECRET_KEY=your_secret_key
+MOONPAY_SANDBOX=true</code></pre>
+                </div>
+
+                <h3>MoonPay API</h3>
+                <div class="code-block">
+                  <pre><code>// 创建交易
+POST /api/moonpay/transactions
+
+// 获取交易详情
+GET /api/moonpay/transactions/:id
+
+// 获取报价
+POST /api/moonpay/quote
+
+// 生成 Widget URL
+POST /api/moonpay/widget-url</code></pre>
+                </div>
+
+                <h3>Coinbase Commerce 集成</h3>
+                <div class="code-block">
+                  <pre><code># Coinbase 配置
+COINBASE_ENABLED=true
+COINBASE_API_KEY=your_api_key
+COINBASE_API_SECRET=your_api_secret
+COINBASE_ACCOUNT_ID=your_account_id
+COINBASE_SANDBOX=true</code></pre>
+                </div>
+
+                <h3>Coinbase API</h3>
+                <div class="code-block">
+                  <pre><code>// Payment Link API
+POST /api/coinbase/payment-links
+GET /api/coinbase/payment-links/:id
+
+// Trade API
+POST /api/coinbase/orders
+GET /api/coinbase/orders/:id
+GET /api/coinbase/products
+GET /api/coinbase/products/:productId/ticker</code></pre>
+                </div>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>// 创建 Stripe 支付意图
+curl -X POST http://localhost:8888/api/stripe/payments/intent \
+  -H "Content-Type: application/json" \
+  -d '{
+    "order_id": "ORDER-123456",
+    "amount": 1000,
+    "currency": "usd",
+    "description": "商品描述"
+  }'
+
+// 创建 PayPal 支付订单
+curl -X POST http://localhost:8888/api/payments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "order_id": "ORDER-123456",
+    "amount": 99.99,
+    "currency": "USD",
+    "description": "商品描述"
+  }'
+
+// 创建 MoonPay 加密货币购买
+curl -X POST http://localhost:8888/api/moonpay/transactions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "baseCurrencyAmount": 100.00,
+    "baseCurrencyCode": "USD",
+    "currencyCode": "BTC",
+    "walletAddress": "0x..."
+  }'</code></pre>
+                </div>
+              </div>
+
+              <!-- KuCoin 交易所 -->
+              <div id="kucoin" class="doc-section">
+                <h2>KuCoin 交易所集成</h2>
+                <p>完整的 KuCoin 交易所功能支持，包括订单管理、账户查询和市场数据获取。</p>
+
+                <h3>核心功能</h3>
+                <ul>
+                  <li>订单管理 - 创建、查询、取消订单</li>
+                  <li>账户管理 - 查询余额、同步账户</li>
+                  <li>市场数据 - Ticker、订单簿、K线、成交记录</li>
+                  <li>余额快照 - 创建历史余额快照</li>
+                  <li>HMAC SHA256 签名认证</li>
+                  <li>沙盒/生产环境支持</li>
+                </ul>
+
+                <h3>配置示例</h3>
+                <div class="code-block">
+                  <pre><code># KuCoin 配置
+KUCOIN_ENABLED=true
+KUCOIN_API_KEY=your_api_key
+KUCOIN_API_SECRET=your_api_secret
+KUCOIN_PASSPHRASE=your_passphrase
+KUCOIN_SANDBOX=true</code></pre>
+                </div>
+
+                <h3>市场数据 API</h3>
+                <div class="code-block">
+                  <pre><code>// 获取交易对列表
+GET /api/kucoin/symbols?market=BTC
+
+// 获取 Ticker
+GET /api/kucoin/ticker?symbol=BTC-USDT
+
+// 获取订单簿
+GET /api/kucoin/orderbook?symbol=BTC-USDT
+
+// 获取市场成交记录
+GET /api/kucoin/trades?symbol=BTC-USDT
+
+// 获取 K 线数据
+GET /api/kucoin/klines?symbol=BTC-USDT&type=1hour
+
+// 获取 24 小时统计
+GET /api/kucoin/24h-stats?symbol=BTC-USDT</code></pre>
+                </div>
+
+                <h3>账户管理 API</h3>
+                <div class="code-block">
+                  <pre><code>// 获取账户列表
+GET /api/kucoin/accounts?currency=USDT&type=trade
+
+// 获取账户详情
+GET /api/kucoin/accounts/:accountId
+
+// 同步账户信息
+POST /api/kucoin/accounts/sync
+
+// 创建余额快照
+POST /api/kucoin/balance/snapshot</code></pre>
+                </div>
+
+                <h3>订单管理 API</h3>
+                <div class="code-block">
+                  <pre><code>// 创建订单
+POST /api/kucoin/orders
+
+// 取消订单
+DELETE /api/kucoin/orders/:orderId
+
+// 获取订单详情
+GET /api/kucoin/orders/:orderId
+
+// 获取未成交订单
+GET /api/kucoin/orders?symbol=BTC-USDT
+
+// 获取已成交订单
+GET /api/kucoin/orders/closed?symbol=BTC-USDT</code></pre>
+                </div>
+
+                <h3>使用示例</h3>
+                <div class="code-block">
+                  <pre><code>// 创建限价买单
+curl -X POST http://localhost:8888/api/kucoin/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "clientOid": "buy-btc-001",
+    "symbol": "BTC-USDT",
+    "side": "buy",
+    "type": "limit",
+    "price": "45000.00",
+    "size": "0.001",
+    "timeInForce": "GTC"
+  }'
+
+// 创建市价卖单
+curl -X POST http://localhost:8888/api/kucoin/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "clientOid": "sell-btc-001",
+    "symbol": "BTC-USDT",
+    "side": "sell",
+    "type": "market",
+    "size": "0.001"
+  }'
+
+// 获取账户余额
+curl http://localhost:8888/api/kucoin/accounts?currency=USDT
+
+// 获取 BTC-USDT 的 Ticker
+curl http://localhost:8888/api/kucoin/ticker?symbol=BTC-USDT</code></pre>
+                </div>
+
+                <h3>订单类型说明</h3>
+                <ul>
+                  <li><strong>limit</strong> - 限价单，指定价格</li>
+                  <li><strong>market</strong> - 市价单，按当前市场价格成交</li>
+                  <li><strong>stop</strong> - 止损单，触发后变为市价单</li>
+                </ul>
+
+                <h3>订单有效期 (TimeInForce)</h3>
+                <ul>
+                  <li><strong>GTC</strong> - Good Till Canceled，取消前有效</li>
+                  <li><strong>IOC</strong> - Immediate or Cancel，立即成交或取消</li>
+                  <li><strong>FOK</strong> - Fill or Kill，全部成交或取消</li>
+                </ul>
+              </div>
+
             </div>
           </main>
         </div>
@@ -796,6 +1162,9 @@ const docsSections = [
     items: [
       { title: '数据库', id: 'database' },
       { title: '邮件系统', id: 'mail-system' },
+      { title: '多邮件服务器', id: 'multi-mail' },
+      { title: '支付网关', id: 'payment-gateways' },
+      { title: 'KuCoin 交易所', id: 'kucoin' },
       { title: '存储系统', id: 'storage-system' },
       { title: '会话管理', id: 'session-system' }
     ]

@@ -273,6 +273,170 @@ func main() {
       </div>
     </section>
 
+    <!-- Payment & Exchange Section -->
+    <section class="payment-exchange-section">
+      <div class="container">
+        <div class="section-header" data-aos="fade-up">
+          <h2>支付与交易所集成</h2>
+          <p>完善的支付网关和交易所支持，一站式金融解决方案</p>
+        </div>
+
+        <div class="payment-grid">
+          <!-- Payment Gateways -->
+          <div class="payment-group" data-aos="fade-up" data-aos-delay="0">
+            <div class="group-header">
+              <div class="group-icon payment">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                  <line x1="1" y1="10" x2="23" y2="10"/>
+                </svg>
+              </div>
+              <h3>支付网关</h3>
+            </div>
+            <div class="gateway-list">
+              <div class="gateway-item">
+                <div class="gateway-logo stripe">
+                  <span>Stripe</span>
+                </div>
+                <div class="gateway-info">
+                  <strong>全球领先的支付处理平台</strong>
+                  <p>支持信用卡、Alipay、WeChat Pay 等多种支付方式</p>
+                  <div class="gateway-features">
+                    <span class="tag">Payment Intent</span>
+                    <span class="tag">Webhook</span>
+                    <span class="tag">3D Secure</span>
+                  </div>
+                </div>
+              </div>
+              <div class="gateway-item">
+                <div class="gateway-logo paypal">
+                  <span>PayPal</span>
+                </div>
+                <div class="gateway-info">
+                  <strong>最受欢迎的在线支付</strong>
+                  <p>简单快速的用户体验，支持全球买家</p>
+                  <div class="gateway-features">
+                    <span class="tag">Smart Buttons</span>
+                    <span class="tag">订阅支付</span>
+                    <span class="tag">退款处理</span>
+                  </div>
+                </div>
+              </div>
+              <div class="gateway-item">
+                <div class="gateway-logo moonpay">
+                  <span>MoonPay</span>
+                </div>
+                <div class="gateway-info">
+                  <strong>加密货币入金服务</strong>
+                  <p>80+ 种加密货币购买，支持法币转账</p>
+                  <div class="gateway-features">
+                    <span class="tag">Widget</span>
+                    <span class="tag">实时报价</span>
+                    <span class="tag">KYC</span>
+                  </div>
+                </div>
+              </div>
+              <div class="gateway-item">
+                <div class="gateway-logo coinbase">
+                  <span>Coinbase</span>
+                </div>
+                <div class="gateway-info">
+                  <strong>加密货币支付和交易</strong>
+                  <p>Payment Link 和 Trade API 双重支持</p>
+                  <div class="gateway-features">
+                    <span class="tag">Payment Link</span>
+                    <span class="tag">Trade API</span>
+                    <span class="tag">JWT 认证</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exchange -->
+          <div class="payment-group" data-aos="fade-up" data-aos-delay="200">
+            <div class="group-header">
+              <div class="group-icon exchange">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 3v18h18"/>
+                  <path d="M18 17V9"/>
+                  <path d="M13 17V5"/>
+                  <path d="M8 17v-3"/>
+                </svg>
+              </div>
+              <h3>交易所集成</h3>
+            </div>
+            <div class="exchange-card kucoin">
+              <div class="exchange-header">
+                <div class="exchange-logo">
+                  <span>KuCoin</span>
+                </div>
+                <div class="exchange-badge">完整支持</div>
+              </div>
+              <div class="exchange-content">
+                <ul class="exchange-features">
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>订单管理 - 创建、查询、取消订单</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>账户管理 - 余额查询、账户同步</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>市场数据 - Ticker、订单簿、K线</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>订单类型 - 限价单、市价单、止损单</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span> HMAC SHA256 签名认证</span>
+                  </li>
+                  <li>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    <span>沙盒/生产环境支持</span>
+                  </li>
+                </ul>
+                <div class="exchange-demo">
+                  <div class="demo-header">代码示例</div>
+                  <pre><code>POST /api/kucoin/orders
+{
+  "clientOid": "buy-btc-001",
+  "symbol": "BTC-USDT",
+  "side": "buy",
+  "type": "limit",
+  "price": "45000.00",
+  "size": "0.001"
+}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Stats Section -->
     <section class="stats-section">
       <div class="container">
@@ -282,12 +446,12 @@ func main() {
             <div class="stat-text">CLI 命令</div>
           </div>
           <div class="stat-box" data-aos="fade-up" data-aos-delay="100">
-            <div class="stat-number">6</div>
+            <div class="stat-number">9</div>
             <div class="stat-text">核心系统</div>
           </div>
           <div class="stat-box" data-aos="fade-up" data-aos-delay="200">
-            <div class="stat-number">10,000+</div>
-            <div class="stat-text">代码行数</div>
+            <div class="stat-number">4+</div>
+            <div class="stat-text">支付网关</div>
           </div>
           <div class="stat-box" data-aos="fade-up" data-aos-delay="300">
             <div class="stat-number">100%</div>
@@ -428,6 +592,39 @@ const systemComponents = [
     icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
       h('rect', { x: 3, y: 11, width: 18, height: 11, rx: 2, ry: 2 }),
       h('path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' })
+    ])
+  },
+  {
+    title: '多邮件服务器',
+    desc: '自动故障切换、负载均衡、健康检查',
+    color: 'indigo',
+    features: ['自动故障切换', '轮询/优先级/权重模式', '智能封禁检测', '批量发送优化'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z' }),
+      h('polyline', { points: '22,6 12,13 2,6' }),
+      h('line', { x1: 2, y1: 22, x2: 22, y2: 22 })
+    ])
+  },
+  {
+    title: '支付网关',
+    desc: 'Stripe、PayPal、MoonPay、Coinbase',
+    color: 'emerald',
+    features: ['Stripe 支付', 'PayPal 支付', '加密货币购买', 'Webhook 通知'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('rect', { x: 1, y: 4, width: 22, height: 16, rx: 2, ry: 2 }),
+      h('line', { x1: 1, y1: 10, x2: 23, y2: 10 })
+    ])
+  },
+  {
+    title: 'KuCoin 交易所',
+    desc: '完整订单管理和市场数据支持',
+    color: 'amber',
+    features: ['限价/市价/止损单', '账户余额管理', '实时市场数据', 'K线/订单簿'],
+    icon: h('svg', { width: 32, height: 32, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }, [
+      h('path', { d: 'M3 3v18h18' }),
+      h('path', { d: 'M18 17V9' }),
+      h('path', { d: 'M13 17V5' }),
+      h('path', { d: 'M8 17v-3' })
     ])
   }
 ]
@@ -1178,6 +1375,243 @@ const systemComponents = [
 
   .stats-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Payment & Exchange Section */
+.payment-exchange-section {
+  padding: 100px 0;
+  background: var(--bg-secondary);
+}
+
+.payment-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+  margin-top: 3rem;
+}
+
+.payment-group {
+  background: white;
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-color);
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 2px solid var(--border-color);
+}
+
+.group-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: white;
+}
+
+.group-icon.payment {
+  background: linear-gradient(135deg, #10b981, #059669);
+}
+
+.group-icon.exchange {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+
+.group-header h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Gateway List */
+.gateway-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.gateway-item {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  transition: all 0.3s ease;
+}
+
+.gateway-item:hover {
+  background: white;
+  box-shadow: var(--shadow-md);
+  transform: translateX(5px);
+}
+
+.gateway-logo {
+  width: 60px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: white;
+  flex-shrink: 0;
+}
+
+.gateway-logo.stripe {
+  background: linear-gradient(135deg, #635bff, #4a46e5);
+}
+
+.gateway-logo.paypal {
+  background: linear-gradient(135deg, #00457c, #003087);
+}
+
+.gateway-logo.moonpay {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+
+.gateway-logo.coinbase {
+  background: linear-gradient(135deg, #0052ff, #0033cc);
+}
+
+.gateway-info {
+  flex: 1;
+}
+
+.gateway-info strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.95rem;
+}
+
+.gateway-info p {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 0 0 0.75rem 0;
+}
+
+.gateway-features {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.tag {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--primary-color);
+  color: white;
+  border-radius: 100px;
+}
+
+/* Exchange Card */
+.exchange-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.exchange-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.exchange-logo {
+  width: 100px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border-radius: 8px;
+  color: #00d4aa;
+  font-weight: 700;
+}
+
+.exchange-badge {
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, #00d4aa, #00b899);
+  color: #1a1a2e;
+  border-radius: 100px;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.exchange-content {
+  flex: 1;
+}
+
+.exchange-features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.exchange-features li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.exchange-features li svg {
+  flex-shrink: 0;
+  color: #00d4aa;
+}
+
+.exchange-demo {
+  background: #1a1a2e;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.demo-header {
+  padding: 0.75rem 1rem;
+  background: rgba(0, 212, 170, 0.1);
+  color: #00d4aa;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.exchange-demo pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+}
+
+.exchange-demo code {
+  font-size: 0.8rem;
+  color: #a0a0b0;
+  font-family: 'Monaco', 'Menlo', monospace;
+}
+
+/* Responsive */
+@media (max-width: 968px) {
+  .payment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gateway-item {
+    flex-direction: column;
+  }
+
+  .gateway-logo {
+    width: 100%;
   }
 }
 </style>
