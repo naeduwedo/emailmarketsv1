@@ -28,12 +28,32 @@
           
           <el-menu-item index="/users" class="menu-item">
             <el-icon><User /></el-icon>
-            <template #title>Users</template>
+            <template #title>用户管理</template>
           </el-menu-item>
           
           <el-menu-item index="/posts" class="menu-item">
             <el-icon><Document /></el-icon>
-            <template #title>Posts</template>
+            <template #title>文章管理</template>
+          </el-menu-item>
+          
+          <el-menu-item index="/categories" class="menu-item">
+            <el-icon><Collection /></el-icon>
+            <template #title>分类/标签</template>
+          </el-menu-item>
+          
+          <el-menu-item index="/media" class="menu-item">
+            <el-icon><Picture /></el-icon>
+            <template #title>媒体库</template>
+          </el-menu-item>
+          
+          <el-menu-item index="/menus" class="menu-item">
+            <el-icon><Menu /></el-icon>
+            <template #title>菜单管理</template>
+          </el-menu-item>
+          
+          <el-menu-item index="/comments" class="menu-item">
+            <el-icon><ChatDotRound /></el-icon>
+            <template #title>评论管理</template>
           </el-menu-item>
           
           <el-menu-item index="/customerservice" class="menu-item">
@@ -132,7 +152,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset } from '@element-plus/icons-vue'
+import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset, User, Document, Collection, Picture, Menu, ChatDotRound } from '@element-plus/icons-vue'
 // import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import AIChat from '../components/ai/AIChat.vue'

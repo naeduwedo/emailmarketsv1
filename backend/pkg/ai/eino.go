@@ -16,6 +16,7 @@ const (
 	ProviderChatGLM   ProviderType = "chatglm"
 	ProviderBaichuan  ProviderType = "baichuan"
 	ProviderMiniMax   ProviderType = "minimax"
+	ProviderOllama    ProviderType = "ollama"
 )
 
 // ModelConfig 模型配置

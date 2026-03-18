@@ -56,7 +56,7 @@ func loadConfigFromEnv() *AIConfig {
 	config.DefaultProvider = envConfig.GetEnv("AI_DEFAULT_PROVIDER", "")
 
 	// 加载各个提供商的配置
-	providers := []string{"openai", "anthropic", "doubao", "qianwen", "chatglm", "baichuan", "minimax"}
+	providers := []string{"openai", "anthropic", "doubao", "qianwen", "chatglm", "baichuan", "minimax", "ollama"}
 
 	for _, provider := range providers {
 		providerConfig := loadProviderConfig(provider)

@@ -22,14 +22,38 @@ const routes: Array<RouteRecordRaw> = [
             {
                 path: 'users',
                 name: 'Users',
-                component: () => import('../views/Users.vue'), // To be created
-                meta: { title: 'Users', icon: 'User' }
+                component: () => import('../views/Users.vue'),
+                meta: { title: '用户管理', icon: 'User' }
             },
             {
                 path: 'posts',
                 name: 'Posts',
-                component: () => import('../views/Posts.vue'), // To be created
-                meta: { title: 'Posts', icon: 'Document' }
+                component: () => import('../views/Posts.vue'),
+                meta: { title: '文章管理', icon: 'Document' }
+            },
+            {
+                path: 'categories',
+                name: 'Categories',
+                component: () => import('../views/Categories.vue'),
+                meta: { title: '分类/标签', icon: 'Collection' }
+            },
+            {
+                path: 'media',
+                name: 'Media',
+                component: () => import('../views/Media.vue'),
+                meta: { title: '媒体库', icon: 'Picture' }
+            },
+            {
+                path: 'menus',
+                name: 'Menus',
+                component: () => import('../views/Menus.vue'),
+                meta: { title: '菜单管理', icon: 'Menu' }
+            },
+            {
+                path: 'comments',
+                name: 'Comments',
+                component: () => import('../views/Comments.vue'),
+                meta: { title: '评论管理', icon: 'ChatDotRound' }
             },
             {
                 path: 'customerservice',

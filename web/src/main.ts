@@ -9,6 +9,11 @@ import CustomerServiceDemo from './views/CustomerServiceDemo.vue'
 import Login from './views/Login.vue'
 import Register from './views/Register.vue'
 import Profile from './views/Profile.vue'
+import Blog from './views/Blog.vue'
+import PostDetail from './views/PostDetail.vue'
+import Category from './views/Category.vue'
+import Tag from './views/Tag.vue'
+import Search from './views/Search.vue'
 import i18n from './locales'
 
 const routes = [
@@ -19,6 +24,11 @@ const routes = [
   { path: '/login', component: Login },
   { path: '/register', component: Register },
   { path: '/profile', component: Profile },
+  { path: '/blog', component: Blog },
+  { path: '/post/:slug', component: PostDetail },
+  { path: '/category/:slug', component: Category },
+  { path: '/tag/:slug', component: Tag },
+  { path: '/search', component: Search },
 ]
 
 const router = createRouter({

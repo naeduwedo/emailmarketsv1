@@ -1,9 +1,13 @@
 package ai
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
+	"time"
 )
 
 // Config AI配置
@@ -79,17 +83,113 @@ type Usage struct {
 
 // Chat 聊天对话
 func (c *Client) Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, error) {
-	// TODO: 集成实际的eino实现
-	// 这里先返回一个模拟响应
+	provider := c.config.Provider
+
+	if provider == "ollama" {
+		return c.chatWithOllama(ctx, req)
+	}
+
 	return &ChatResponse{
 		Message: &Message{
 			Role:    "assistant",
-			Content: "This is a mock response. Eino integration will be implemented soon.",
+			Content: "This is a mock response. Provider '" + provider + "' integration will be implemented soon.",
 		},
 		Usage: &Usage{
 			PromptTokens:     10,
 			CompletionTokens: 20,
 			TotalTokens:      30,
+		},
+	}, nil
+}
+
+// chatWithOllama 使用Ollama进行聊天
+func (c *Client) chatWithOllama(ctx context.Context, req *ChatRequest) (*ChatResponse, error) {
+	baseURL := c.config.BaseURL
+	if baseURL == "" {
+		baseURL = "http://localhost:11434"
+	}
+
+	apiURL := baseURL + "/v1/chat/completions"
+
+	temperature := 0.7
+	if req.Temperature != nil {
+		temperature = *req.Temperature
+	}
+
+	maxTokens := 2000
+	if req.MaxTokens != nil {
+		maxTokens = *req.MaxTokens
+	}
+
+	ollamaReq := map[string]interface{}{
+		"model":       c.config.Model,
+		"messages":    req.Messages,
+		"temperature": temperature,
+		"max_tokens":  maxTokens,
+	}
+
+	jsonData, err := json.Marshal(ollamaReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", apiURL, bytes.NewBuffer(jsonData))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	if c.config.APIKey != "" && c.config.APIKey != "ollama" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.config.APIKey)
+	}
+
+	client := &http.Client{Timeout: 120 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to call Ollama: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("Ollama API error (status %d): %s", resp.StatusCode, string(body))
+	}
+
+	var ollamaResp struct {
+		Choices []struct {
+			Message struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			TotalTokens      int `json:"total_tokens"`
+		} `json:"usage"`
+	}
+
+	if err := json.Unmarshal(body, &ollamaResp); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	if len(ollamaResp.Choices) == 0 {
+		return nil, fmt.Errorf("no response from Ollama")
+	}
+
+	return &ChatResponse{
+		Message: &Message{
+			Role:    ollamaResp.Choices[0].Message.Role,
+			Content: ollamaResp.Choices[0].Message.Content,
+		},
+		Usage: &Usage{
+			PromptTokens:     ollamaResp.Usage.PromptTokens,
+			CompletionTokens: ollamaResp.Usage.CompletionTokens,
+			TotalTokens:      ollamaResp.Usage.TotalTokens,
 		},
 	}, nil
 }

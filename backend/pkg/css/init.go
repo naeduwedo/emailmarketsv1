@@ -9,10 +9,10 @@ import (
 
 	"github.com/clarkzhu2020/aidecms/pkg/ai"
 	"github.com/clarkzhu2020/aidecms/pkg/css/conversation"
-	"github.com/clarkzhu2020/aidecms/pkg/css/rag"
 	"github.com/clarkzhu2020/aidecms/pkg/css/kb"
-	"gorm.io/gorm"
+	"github.com/clarkzhu2020/aidecms/pkg/css/rag"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
+	"gorm.io/gorm"
 )
 
 // InitCustomerServiceSystem 初始化客服系统
@@ -36,7 +36,7 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager *ai.Manager) (*CSSEngine, 
 		if err != nil {
 			hlog.Warnf("[CSS] Failed to create vector store: %v", err)
 		} else {
-			_ = vectorStore  // Suppress unused warning
+			_ = vectorStore // Suppress unused warning
 			// Get AI client from manager
 			aiClient, err := aiManager.GetDefaultClient()
 			if err != nil {
@@ -120,17 +120,17 @@ func getConfigList(key string, defaultValue []string) []string {
 func loadConfig() *Config {
 	return &Config{
 		// AI 配置
-		DefaultModel:     getConfig("CSS_DEFAULT_MODEL", "qianwen"),
-		Temperature:     getConfigFloat("CSS_TEMPERATURE", 0.7),
-		MaxTokens:      getConfigInt("CSS_MAX_TOKENS", 1000),
+		DefaultModel: getConfig("CSS_DEFAULT_MODEL", "ollama"),
+		Temperature:  getConfigFloat("CSS_TEMPERATURE", 0.7),
+		MaxTokens:    getConfigInt("CSS_MAX_TOKENS", 1000),
 
 		// RAG 配置
-		TopK:              getConfigInt("CSS_TOP_K", 5),
+		TopK:                getConfigInt("CSS_TOP_K", 5),
 		ConfidenceThreshold: getConfigFloat("CSS_CONFIDENCE_THRESHOLD", 0.6),
 
 		// 转接配置
 		TransferOnLowConfidence: getConfigBool("CSS_TRANSFER_ON_LOW_CONFIDENCE", true),
-		MaxRetries:             getConfigInt("CSS_MAX_RETRIES", 3),
+		MaxRetries:              getConfigInt("CSS_MAX_RETRIES", 3),
 		TransferKeywords:        getConfigList("CSS_TRANSFER_KEYWORDS", []string{"投诉", "退款", "人工", "转接"}),
 
 		// 会话配置
