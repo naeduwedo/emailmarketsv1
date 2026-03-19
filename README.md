@@ -96,3 +96,63 @@ If you want to run services locally without Docker:
 - **Backend**: `cd backend && go run .`
 - **Web**: `cd web && pnpm install && pnpm dev`
 - **Admin**: `cd admin && pnpm install && pnpm dev`
+
+## Customer Service System (CSS)
+
+The CSS feature requires additional services to be running.
+
+### Prerequisites
+
+1. **Ollama Service** (must be running on host machine)
+   ```bash
+   # Install Ollama (macOS/Linux/Windows)
+   # See: https://ollama.ai/download
+
+   # Pull required models
+   ollama pull minimax-m2.7:cloud    # Chat model
+   ollama pull nomic-embed-text       # Embedding model for RAG
+
+   # Start Ollama server (runs on port 11434 by default)
+   ollama serve
+   ```
+
+2. **PostgreSQL with pgvector extension**
+   - The `database_postgre.sql` includes `CREATE EXTENSION vector;`
+   - If your database was created before adding pgvector, run manually:
+     ```sql
+     CREATE EXTENSION vector;
+     ```
+
+### Configuration
+
+The CSS uses environment variables defined in `docker-compose.yml`:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CSS_ENABLED` | `true` | Enable/disable CSS |
+| `OLLAMA_API_BASE` | `http://host.docker.internal:11434` | Ollama API endpoint |
+| `OLLAMA_MODEL` | `minimax-m2.7:cloud` | Chat model |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model for RAG |
+
+### Testing CSS
+
+1. **Check CSS Status**:
+   ```bash
+   curl http://localhost:8888/api/css/status
+   ```
+
+2. **WebSocket Connection**:
+   Connect to `ws://localhost:8888/api/css/ws?session_id=test123&channel=web`
+
+3. **REST API Test**:
+   ```bash
+   curl -X POST http://localhost:8888/api/css/question \
+     -H "Content-Type: application/json" \
+     -d '{"question": "Hello, how can you help me?"}'
+   ```
+
+### Troubleshooting
+
+- **CSS shows offline**: Check that Ollama is running and models are pulled
+- **AI returns error**: Check Ollama logs and network connectivity from container
+- **Vector search not working**: Ensure pgvector extension is installed

@@ -2,6 +2,7 @@ package framework
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -69,9 +70,11 @@ func Recovery() app.HandlerFunc {
 	return func(c context.Context, ctx *app.RequestContext) {
 		defer func() {
 			if err := recover(); err != nil {
+				fmt.Printf("PANIC RECOVERED: %v\n", err)
+				hlog.Errorf("PANIC: %v", err)
 				ctx.JSON(500, map[string]interface{}{
 					"code":    500,
-					"message": "Internal Server Error",
+					"message": fmt.Sprintf("Internal Server Error: %v", err),
 				})
 				ctx.Abort()
 			}

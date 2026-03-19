@@ -31,6 +31,16 @@ func NewMailService() (*MailService, error) {
 	}, nil
 }
 
+// ReloadConfig 重新加载配置
+func (s *MailService) ReloadConfig() error {
+	mailConfig, err := config.LoadMailConfig()
+	if err != nil {
+		return fmt.Errorf("failed to reload mail config: %w", err)
+	}
+	s.config = mailConfig
+	return nil
+}
+
 // Mail 邮件结构
 type Mail struct {
 	To          []string          `json:"to"`

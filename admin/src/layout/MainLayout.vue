@@ -117,11 +117,11 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item>
+                <el-dropdown-item command="profile">
                   <el-icon><User /></el-icon>
                   Profile
                 </el-dropdown-item>
-                <el-dropdown-item>
+                <el-dropdown-item command="settings">
                   <el-icon><Setting /></el-icon>
                   Settings
                 </el-dropdown-item>
@@ -152,11 +152,12 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset, User, Document, Collection, Picture, Menu, ChatDotRound } from '@element-plus/icons-vue'
-// import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import AIChat from '../components/ai/AIChat.vue'
 
+const router = useRouter()
 const userStore = useUserStore()
 const sidebarCollapsed = ref(false)
 
@@ -167,6 +168,10 @@ const toggleSidebar = () => {
 const handleCommand = (command: string) => {
   if (command === 'logout') {
     userStore.logout()
+  } else if (command === 'profile') {
+    router.push('/profile')
+  } else if (command === 'settings') {
+    router.push('/settings')
   }
 }
 </script>

@@ -62,6 +62,12 @@ const routes: Array<RouteRecordRaw> = [
                 meta: { title: '客服管理', icon: 'Headset' }
             },
             {
+                path: 'profile',
+                name: 'Profile',
+                component: () => import('../views/Profile.vue'),
+                meta: { title: '个人资料', icon: 'User' }
+            },
+            {
                 path: 'settings',
                 name: 'Settings',
                 component: () => import('../views/AdminSettings.vue'),

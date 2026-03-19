@@ -6,6 +6,7 @@ import (
 
 	"github.com/clarkzhu2020/aidecms/config"
 	"github.com/clarkzhu2020/aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -19,7 +20,7 @@ type UserService struct {
 // NewUserService 创建用户服务实例
 func NewUserService() *UserService {
 	return &UserService{
-		DB: config.DB,
+		DB: database.GetDB(),
 	}
 }
 

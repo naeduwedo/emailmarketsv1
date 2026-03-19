@@ -158,7 +158,7 @@ export function useCustomerService(config: CSSConfig = {}) {
       case 'message':
         isTyping.value = false
         const message: CSSMessage = {
-          role: data.role,
+          role: data.from || 'assistant',
           content: data.content,
           timestamp: Date.now(),
           confidence: data.confidence,
@@ -219,10 +219,14 @@ export function useCustomerService(config: CSSConfig = {}) {
 
     // 通过WebSocket发送
     if (ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({
+      const msg = {
         type: 'message',
-        content: question.trim()
-      }))
+        data: {
+          question: question.trim()
+        }
+      }
+      console.log('[CSS] Sending:', JSON.stringify(msg))
+      ws.send(JSON.stringify(msg))
     } else {
       // WebSocket未连接,使用HTTP API
       return await sendViaHTTP(question)

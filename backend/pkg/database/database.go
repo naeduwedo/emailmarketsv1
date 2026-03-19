@@ -85,6 +85,7 @@ func (d *Database) Connect() error {
 	sqlDB.SetConnMaxLifetime(d.Config.MaxLifetime)
 
 	d.DB = db
+	SetDB(db)
 	return nil
 }
 

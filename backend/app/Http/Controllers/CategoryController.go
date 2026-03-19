@@ -77,17 +77,12 @@ func (c *CategoryController) Create(ctx context.Context, hCtx *app.RequestContex
 }
 
 // List 获取分类列表
-// @Summary      获取分类列表
-// @Description  获取所有分类，支持树形结构
-// @Tags         Categories
-// @Accept       json
-// @Produce      json
-// @Param        tree query bool false "是否返回树形结构" default(false)
-// @Success      200 {object} response.Response{data=[]models.CategorySwagger}
-// @Failure      500 {object} response.Response
-// @Router       /categories [get]
 func (c *CategoryController) List(ctx context.Context, hCtx *app.RequestContext) {
 	db := database.GetDB()
+	if db == nil {
+		response.ServerError(hCtx, "Database not initialized")
+		return
+	}
 
 	var categories []models.Category
 

@@ -65,6 +65,15 @@ func (c *MailController) SendMail(ctx context.Context, hCtx *app.RequestContext)
 		return
 	}
 
+	// 重新加载邮件配置，确保使用最新配置
+	if err := c.mailService.ReloadConfig(); err != nil {
+		hCtx.JSON(http.StatusInternalServerError, map[string]interface{}{
+			"error":   "Failed to reload mail config",
+			"message": err.Error(),
+		})
+		return
+	}
+
 	// 验证邮箱地址
 	for _, email := range req.To {
 		if err := c.mailService.ValidateEmail(email); err != nil {

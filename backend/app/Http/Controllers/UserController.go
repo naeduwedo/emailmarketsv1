@@ -87,6 +87,12 @@ func (c *UserController) Login(ctx context.Context, reqCtx *framework.RequestCon
 		return
 	}
 
+	reqCtx.JSON(200, map[string]interface{}{
+		"message":  "Login endpoint reached",
+		"username": req.UsernameOrEmail,
+	})
+	return
+
 	// 调用用户服务登录
 	user, token, err := c.UserService.Login(req.UsernameOrEmail, req.Password)
 	if err != nil {

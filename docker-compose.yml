@@ -10,6 +10,7 @@ services:
       POSTGRES_DB: aidecms
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./backend/database_postgre.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "5432:5432"
     networks:
@@ -71,8 +72,23 @@ services:
       - CLICKHOUSE_DATABASE=default
       - CLICKHOUSE_USERNAME=default
       - CLICKHOUSE_PASSWORD=
+      - MAIL_MAILER=smtp
+      - MAIL_HOST=smtp.gmail.com
+      - MAIL_PORT=587
+      - MAIL_USERNAME=naeduwedo@gmail.com
+      - MAIL_PASSWORD=egjikafmshqhdyec
+      - MAIL_ENCRYPTION=tls
+      - MAIL_FROM_ADDRESS=naeduwedo@gmail.com
+      - MAIL_FROM_NAME=aidecms
+      - CSS_ENABLED=true
+      - CSS_DEFAULT_MODEL=ollama
+      - AI_DEFAULT_PROVIDER=ollama
+      - OLLAMA_API_BASE=http://host.docker.internal:11434
+      - OLLAMA_MODEL=minimax-m2.7:cloud
+      - OLLAMA_EMBED_MODEL=nomic-embed-text
     volumes:
       - ./backend/storage:/app/storage
+      - ./backend/config:/app/config
     ports:
       - "8888:8888"
     depends_on:

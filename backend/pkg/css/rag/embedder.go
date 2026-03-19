@@ -4,65 +4,76 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clarkzhu2020/aidecms/pkg/ai"
+	"github.com/cloudwego/eino-ext/components/embedding/ollama"
+	"github.com/cloudwego/eino/components/embedding"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
 )
 
-// Embedder 文本向量化器
 type Embedder struct {
-	aiClient ai.Client
+	embedder embedding.Embedder
 }
 
-// NewEmbedder 创建向量化器
-func NewEmbedder(aiClient ai.Client) *Embedder {
-	return &Embedder{
-		aiClient: aiClient,
+func NewEmbedder(ctx context.Context, baseURL, model string) (*Embedder, error) {
+	embedder, err := ollama.NewEmbedder(ctx, &ollama.EmbeddingConfig{
+		BaseURL: baseURL,
+		Model:   model,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create Ollama embedder: %w", err)
 	}
+
+	return &Embedder{
+		embedder: embedder,
+	}, nil
 }
 
-// Embed 将文本转换为嵌入向量
 func (e *Embedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	hlog.CtxInfof(ctx, "[Embedder] Embedding text (length: %d)", len(text))
 
-	// 调用AI嵌入接口
-	embeddings, err := e.aiClient.CreateEmbedding(ctx, []string{text})
+	if e == nil || e.embedder == nil {
+		hlog.CtxErrorf(ctx, "[Embedder] Embedder is nil")
+		return nil, fmt.Errorf("embedder not initialized")
+	}
+
+	vectors, err := e.embedder.EmbedStrings(ctx, []string{text})
 	if err != nil {
 		hlog.CtxErrorf(ctx, "[Embedder] Failed to generate embedding: %v", err)
 		return nil, fmt.Errorf("embedding failed: %w", err)
 	}
 
-	if len(embeddings) == 0 {
+	if len(vectors) == 0 || len(vectors[0]) == 0 {
 		return nil, fmt.Errorf("no embedding returned")
 	}
 
-	// 转换为 float32
-	result := make([]float32, len(embeddings[0]))
-	for i, v := range embeddings[0] {
+	result := make([]float32, len(vectors[0]))
+	for i, v := range vectors[0] {
 		result[i] = float32(v)
 	}
-
 	return result, nil
 }
 
-// EmbedBatch 批量向量化
 func (e *Embedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
 	hlog.CtxInfof(ctx, "[Embedder] Batch embedding (count: %d)", len(texts))
 
-	vectors := make([][]float32, len(texts))
-	for i, text := range texts {
-		vector, err := e.Embed(ctx, text)
-		if err != nil {
-			return nil, fmt.Errorf("batch embedding failed at index %d: %w", i, err)
-		}
-		vectors[i] = vector
+	if e == nil || e.embedder == nil {
+		return nil, fmt.Errorf("embedder not initialized")
 	}
 
-	return vectors, nil
+	vectors, err := e.embedder.EmbedStrings(ctx, texts)
+	if err != nil {
+		return nil, fmt.Errorf("batch embedding failed: %w", err)
+	}
+
+	results := make([][]float32, len(vectors))
+	for i, vec := range vectors {
+		results[i] = make([]float32, len(vec))
+		for j, v := range vec {
+			results[i][j] = float32(v)
+		}
+	}
+	return results, nil
 }
 
-// GetDimension 获取向量维度
 func (e *Embedder) GetDimension() int {
-	// OpenAI text-embedding-ada-002 使用1536维
-	// 也可以根据实际AI模型动态获取
-	return 1536
+	return 768
 }

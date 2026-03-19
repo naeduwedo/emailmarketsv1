@@ -8,15 +8,15 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
-	"github.com/gorilla/websocket"
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 )
 
 // WebSocketMessage WebSocket消息
 type WebSocketMessage struct {
-	Type    string      `json:"type"`
-	Data    interface{} `json:"data"`
-	From    string      `json:"from,omitempty"`
+	Type string      `json:"type"`
+	Data interface{} `json:"data"`
+	From string      `json:"from,omitempty"`
 }
 
 // WSClient WebSocket客户端
@@ -74,7 +74,7 @@ func (m *WSManager) Register(ctx context.Context, c *app.RequestContext, conn *w
 	clientID := uuid.New().String()
 
 	client := &WSClient{
-		ID:        clientID,
+		ID:         clientID,
 		SessionID:  sessionID,
 		Channel:    channel,
 		Send:       make(chan WebSocketMessage, 256),
@@ -138,6 +138,7 @@ func (m *WSManager) ReceiveLoop(ctx context.Context, client *WSClient) {
 		}
 
 		if messageType == websocket.TextMessage || messageType == websocket.BinaryMessage {
+			hlog.Infof("[WS] Raw message data: %s", string(data))
 			var wsMsg WebSocketMessage
 			if err := json.Unmarshal(data, &wsMsg); err != nil {
 				hlog.Errorf("[WS] Failed to unmarshal message: %v", err)
@@ -242,21 +243,30 @@ func (m *WSManager) handleClientMessage(ctx context.Context, client *WSClient, m
 
 // handleUserMessage 处理用户消息
 func (m *WSManager) handleUserMessage(ctx context.Context, client *WSClient, msg *WebSocketMessage) {
-	// 提取消息内容
-	dataMap, ok := msg.Data.(map[string]interface{})
-	if !ok {
-		m.SendToSession(client.SessionID, WebSocketMessage{
-			Type: "error",
-			From: "system",
-			Data: map[string]interface{}{
-				"error": "Invalid message format",
-			},
-		})
-		return
+	hlog.CtxInfof(ctx, "[WS] handleUserMessage: Type=%s, Data=%+v", msg.Type, msg.Data)
+
+	var question string
+
+	// 支持新旧两种格式
+	// 新格式: {"type":"message","data":{"question":"xxx"}}
+	// 旧格式: {"type":"message","content":"xxx"}
+	if msg.Data != nil {
+		if dataMap, ok := msg.Data.(map[string]interface{}); ok {
+			if q, ok := dataMap["question"].(string); ok {
+				question = q
+			}
+		}
 	}
 
-	question, ok := dataMap["question"].(string)
-	if !ok {
+	// 尝试从旧格式的 content 字段获取
+	if question == "" {
+		if content, ok := msg.Data.(string); ok {
+			question = content
+		}
+	}
+
+	if question == "" {
+		hlog.CtxErrorf(ctx, "[WS] question not found in message")
 		m.SendToSession(client.SessionID, WebSocketMessage{
 			Type: "error",
 			From: "system",
@@ -266,6 +276,8 @@ func (m *WSManager) handleUserMessage(ctx context.Context, client *WSClient, msg
 		})
 		return
 	}
+
+	hlog.CtxInfof(ctx, "[WS] Processing question: %s", question)
 
 	// 发送typing消息
 	m.SendToSession(client.SessionID, WebSocketMessage{
@@ -292,12 +304,12 @@ func (m *WSManager) handleUserMessage(ctx context.Context, client *WSClient, msg
 			Type: "message",
 			From: "assistant",
 			Data: map[string]interface{}{
-				"content":        answer.Content,
-				"confidence":     answer.Confidence,
-				"sources":        answer.Sources,
-				"actions":        answer.SuggestedActions,
-				"transfer_to":    answer.TransferTo,
-				"timestamp":      time.Now().Unix(),
+				"content":     answer.Content,
+				"confidence":  answer.Confidence,
+				"sources":     answer.Sources,
+				"actions":     answer.SuggestedActions,
+				"transfer_to": answer.TransferTo,
+				"timestamp":   time.Now().Unix(),
 			},
 		}
 

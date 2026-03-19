@@ -287,6 +287,53 @@ const commentService = {
   }
 }
 
+// AI/Model Configuration Service
+export interface AIModel {
+  name: string
+  model: string
+  provider: string
+}
+
+export interface AIConfig {
+  default_provider: string
+  providers: {
+    ollama?: {
+      api_key: string
+      api_base: string
+      model: string
+      temperature: number
+      max_tokens: number
+    }
+  }
+}
+
+export interface OllamaModel {
+  name: string
+  model: string
+}
+
+const aiService = {
+  // Get AI configuration
+  getConfig: () => {
+    return api.get<ApiResponse<AIConfig>>('/api/admin/ai/config')
+  },
+  
+  // Save AI configuration
+  saveConfig: (config: AIConfig) => {
+    return api.post<ApiResponse<any>>('/api/admin/ai/config', config)
+  },
+  
+  // Get available models from local Ollama (uses window.location to bypass CORS)
+  getOllamaModels: (baseUrl: string = 'http://localhost:11434') => {
+    return axios.get(`${baseUrl}/api/tags`)
+  },
+  
+  // Test Ollama connection
+  testOllama: (baseUrl: string) => {
+    return axios.get(`${baseUrl}/api/tags`)
+  }
+}
+
 export {
   api,
   postService,
@@ -294,7 +341,9 @@ export {
   tagService,
   mediaService,
   menuService,
-  commentService
+  commentService,
+  aiService
 }
+export type { AIModel, AIConfig, OllamaModel }
 
 export default api

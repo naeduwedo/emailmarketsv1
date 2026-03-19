@@ -35,6 +35,14 @@ func main() {
 		SetConfigPath("config").
 		Boot()
 
+	// 注册中间件 (先注册中间件)
+	app.RegisterMiddleware(
+		framework.Cors(),
+		framework.Recovery(),
+		framework.Logger(),
+		framework.PrometheusMiddleware(),
+	)
+
 	// 注册API路由
 	routes.APIRoutes(app)
 
@@ -51,7 +59,19 @@ func main() {
 					"message": "pong",
 				})
 			})
+			api.POST("/test-post", func(ctx context.Context, c *framework.RequestContext) {
+				c.JSON(200, map[string]interface{}{
+					"message": "test-post works",
+				})
+			})
 		}
+
+		// 测试登录路由
+		router.POST("/test-login", func(ctx context.Context, c *framework.RequestContext) {
+			c.JSON(200, map[string]interface{}{
+				"message": "test-login works",
+			})
+		})
 
 		// 监控路由
 		router.GET("/metrics", framework.PrometheusHandler())
@@ -61,14 +81,6 @@ func main() {
 			c.String(200, "Welcome to "+app.AppName+" with AI capabilities! See /doc/ai.md for AI integration guide.")
 		})
 	})
-
-	// 注册中间件
-	app.RegisterMiddleware(
-		framework.Cors(),
-		framework.Recovery(),
-		framework.Logger(),
-		framework.PrometheusMiddleware(),
-	)
 
 	// 注册静态文件目录
 	app.Static("/public", app.GetPublicPath())

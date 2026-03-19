@@ -3,6 +3,7 @@ package routes
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -78,6 +79,14 @@ func APIRoutes(app *framework.Application) {
 			r.POST("/api/ai/chat", adapters.HertzToFramework(aiController.Chat))
 			r.POST("/api/ai/completion", adapters.HertzToFramework(aiController.Completion))
 			r.POST("/api/ai/embedding", adapters.HertzToFramework(aiController.Embedding))
+			r.GET("/api/admin/ai/config", adapters.HertzToFramework(aiController.GetAIConfig))
+			r.POST("/api/admin/ai/config", adapters.HertzToFramework(aiController.SaveAIConfig))
+			r.GET("/api/admin/css/config", adapters.HertzToFramework(aiController.GetCSSConfig))
+			r.POST("/api/admin/css/config", adapters.HertzToFramework(aiController.SaveCSSConfig))
+			r.GET("/api/admin/mail/config", adapters.HertzToFramework(aiController.GetMailConfig))
+			r.POST("/api/admin/mail/config", adapters.HertzToFramework(aiController.SaveMailConfig))
+			r.GET("/api/admin/security/config", adapters.HertzToFramework(aiController.GetSecurityConfig))
+			r.POST("/api/admin/security/config", adapters.HertzToFramework(aiController.SaveSecurityConfig))
 		}
 
 		// Mail
@@ -272,6 +281,26 @@ func getConfigBool(key string, defaultValue bool) bool {
 	if value := os.Getenv(key); value != "" {
 		if boolVal, err := strconv.ParseBool(value); err == nil {
 			return boolVal
+		}
+	}
+	cssEnvPath := filepath.Join("config", "css.env")
+	if data, err := os.ReadFile(cssEnvPath); err == nil {
+		lines := strings.Split(string(data), "\n")
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 && strings.TrimSpace(parts[0]) == key {
+				value := strings.TrimSpace(parts[1])
+				if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+					value = value[1 : len(value)-1]
+				}
+				if boolVal, err := strconv.ParseBool(value); err == nil {
+					return boolVal
+				}
+			}
 		}
 	}
 	return defaultValue
