@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"gorm.io/gorm"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
+	"gorm.io/gorm"
 )
 
 // Service 知识库服务
@@ -16,26 +16,27 @@ type Service struct {
 
 // Document 文档
 type Document struct {
-	ID          string  `gorm:"type:varchar(36);primaryKey"`
-	Title       string  `gorm:"type:varchar(255);not null"`
-	Category    string  `gorm:"type:varchar(100)"`
-	Tags        string  `gorm:"type:text"`
-	Content     string  `gorm:"type:text;not null"`
-	FileURL     string  `gorm:"type:varchar(500)"`
-	FileType    string  `gorm:"type:varchar(50)"`
-	FileSize    int64   `gorm:"type:bigint"`
-	ChunkCount  int     `gorm:"type:int;default:0"`
-	Status      string  `gorm:"type:varchar(20);default:'processing'"`
-	Version     int     `gorm:"type:int;default:1"`
-	CreatedBy   uint64  `gorm:"type:bigint unsigned"`
-	CreatedAt   string  `gorm:"type:datetime;autoCreateTime"`
-	UpdatedAt   string  `gorm:"type:datetime;autoUpdateTime"`
+	ID         string `gorm:"type:varchar(36);primaryKey"`
+	Title      string `gorm:"type:varchar(255);not null"`
+	Category   string `gorm:"type:varchar(100)"`
+	Tags       string `gorm:"type:text"`
+	Content    string `gorm:"type:text;not null"`
+	FileURL    string `gorm:"type:varchar(500)"`
+	FileType   string `gorm:"type:varchar(50)"`
+	FileSize   int64  `gorm:"type:bigint"`
+	ChunkCount int    `gorm:"type:int;default:0"`
+	Status     string `gorm:"type:varchar(20);default:'processing'"`
+	Version    int    `gorm:"type:int;default:1"`
+	CreatedBy  uint64 `gorm:"type:bigint unsigned"`
+	CreatedAt  string `gorm:"type:datetime;autoCreateTime"`
+	UpdatedAt  string `gorm:"type:datetime;autoUpdateTime"`
 }
 
 // SearchResult 搜索结果
 type SearchResult struct {
 	DocumentID string
 	Title      string
+	Content    string
 	Score      float64
 }
 
@@ -143,21 +144,65 @@ func (s *Service) IncrementChunkCount(ctx context.Context, id string) error {
 func (s *Service) FullTextSearch(ctx context.Context, queryStr string, limit int) ([]SearchResult, error) {
 	var results []SearchResult
 
-	// 使用LIKE进行模糊搜索
-	db := s.db.WithContext(ctx).Table("kb_documents").
-		Select("id as document_id, title, ? as score", "1.0").
+	rows, err := s.db.WithContext(ctx).Table("kb_documents").
+		Select("id, title, content").
 		Where("title LIKE ? OR content LIKE ?", "%"+queryStr+"%", "%"+queryStr+"%").
 		Where("status = ?", "indexed").
 		Order("created_at desc").
-		Limit(limit)
+		Limit(limit).
+		Rows()
 
-	if err := db.Scan(&results).Error; err != nil {
+	if err != nil {
 		hlog.CtxErrorf(ctx, "[KB] Full-text search failed: %v", err)
 		return nil, fmt.Errorf("full-text search failed: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var doc struct {
+			ID      string
+			Title   string
+			Content string
+		}
+		if err := rows.Scan(&doc.ID, &doc.Title, &doc.Content); err != nil {
+			continue
+		}
+
+		score := calculateRelevanceScore(doc.Title, doc.Content, queryStr)
+		results = append(results, SearchResult{
+			DocumentID: doc.ID,
+			Title:      doc.Title,
+			Content:    doc.Content,
+			Score:      score,
+		})
 	}
 
 	hlog.CtxInfof(ctx, "[KB] Full-text search found %d results", len(results))
 	return results, nil
+}
+
+// calculateRelevanceScore 计算相关性分数
+func calculateRelevanceScore(title, content, query string) float64 {
+	score := 0.0
+	titleLower := strings.ToLower(title)
+	contentLower := strings.ToLower(content)
+	queryLower := strings.ToLower(query)
+
+	if strings.Contains(titleLower, queryLower) {
+		score += 0.6
+	}
+	if strings.Contains(contentLower, queryLower) {
+		score += 0.4
+	}
+
+	titleWords := strings.Fields(queryLower)
+	for _, word := range titleWords {
+		if strings.Contains(titleLower, word) {
+			score += 0.1
+		}
+	}
+
+	return score
 }
 
 // GetDocumentCount 获取文档总数

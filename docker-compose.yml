@@ -1,7 +1,7 @@
 services:
   # Database Service (PostgreSQL)
   pgsql:
-    image: postgres:15-alpine
+    image: postgres:18-alpine
     container_name: aidecms-pgsql
     restart: always
     environment:
@@ -18,7 +18,7 @@ services:
 
   # Cache Service (Redis)
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: aidecms-redis
     restart: always
     command: redis-server --appendonly yes
@@ -89,6 +89,7 @@ services:
     volumes:
       - ./backend/storage:/app/storage
       - ./backend/config:/app/config
+      - ./backend/cfg:/app/cfg
     ports:
       - "8888:8888"
     depends_on:

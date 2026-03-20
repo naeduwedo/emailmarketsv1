@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   User,
   Document,
@@ -121,70 +121,67 @@ import {
   Delete,
   Setting
 } from '@element-plus/icons-vue'
+import axios from 'axios'
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 
 const chartPeriod = ref('week')
+
+interface DashboardStats {
+  total_users: number
+  total_posts: number
+  published_posts: number
+  draft_posts: number
+  total_comments: number
+  approved_comments: number
+  pending_comments: number
+  total_categories: number
+  total_media: number
+  total_views: number
+  total_likes: number
+}
+
+interface RecentActivity {
+  id: number
+  type: string
+  title: string
+  description: string
+  time: string
+  color: string
+}
 
 const stats = ref([
   {
     label: 'Total Users',
-    value: '1,234',
-    change: '+12.5%',
+    value: '0',
+    change: '+0%',
     trend: 'up',
     icon: User
   },
   {
     label: 'Total Posts',
-    value: '567',
-    change: '+8.2%',
+    value: '0',
+    change: '+0%',
     trend: 'up',
     icon: Document
   },
   {
     label: 'Comments',
-    value: '890',
-    change: '+15.3%',
+    value: '0',
+    change: '+0%',
     trend: 'up',
     icon: ChatDotRound
   },
   {
-    label: 'System Load',
-    value: '45%',
-    change: '-3.1%',
-    trend: 'down',
+    label: 'Total Views',
+    value: '0',
+    change: '+0%',
+    trend: 'up',
     icon: TrendCharts
   }
 ])
 
-const recentActivities = ref([
-  {
-    id: 1,
-    title: 'New user registered',
-    description: 'john@example.com joined the platform',
-    time: '2 minutes ago',
-    color: '#67c23a'
-  },
-  {
-    id: 2,
-    title: 'Post published',
-    description: '"Getting Started with Vue 3" was published',
-    time: '15 minutes ago',
-    color: '#409eff'
-  },
-  {
-    id: 3,
-    title: 'Comment received',
-    description: 'New comment on "Introduction to TypeScript"',
-    time: '1 hour ago',
-    color: '#e6a23c'
-  },
-  {
-    id: 4,
-    title: 'System update',
-    description: 'Database backup completed successfully',
-    time: '3 hours ago',
-    color: '#909399'
-  }
-])
+const recentActivities = ref<RecentActivity[]>([])
 
 const systemStatus = ref([
   { name: 'CPU Usage', value: '45%', percentage: 45, color: '#67c23a' },
@@ -193,9 +190,91 @@ const systemStatus = ref([
   { name: 'Network', value: '23%', percentage: 23, color: '#409eff' }
 ])
 
-const refreshData = () => {
-  console.log('Refreshing dashboard data...')
+const formatNumber = (num: number): string => {
+  if (num >= 1000000) {
+    return (num / 1000000).toFixed(1) + 'M'
+  }
+  if (num >= 1000) {
+    return (num / 1000).toFixed(1) + 'K'
+  }
+  return num.toString()
 }
+
+const getRelativeTime = (dateString: string): string => {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  const diffHours = Math.floor(diffMs / 3600000)
+  const diffDays = Math.floor(diffMs / 86400000)
+
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins} minutes ago`
+  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`
+  if (diffDays < 30) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`
+  return date.toLocaleDateString()
+}
+
+const fetchDashboardData = async () => {
+  try {
+    const token = localStorage.getItem('token')
+    const response = await axios.get(`${API_BASE_URL}/api/cms/dashboard`, {
+      headers: {
+        Authorization: token ? `Bearer ${token}` : ''
+      }
+    })
+
+    if (response.data.success && response.data.data) {
+      const data = response.data.data
+
+      stats.value = [
+        {
+          label: 'Total Users',
+          value: formatNumber(data.stats.total_users),
+          change: '+0%',
+          trend: 'up',
+          icon: User
+        },
+        {
+          label: 'Published Posts',
+          value: formatNumber(data.stats.published_posts),
+          change: `+${data.stats.draft_posts}`,
+          trend: 'up',
+          icon: Document
+        },
+        {
+          label: 'Comments',
+          value: formatNumber(data.stats.total_comments),
+          change: `+${data.stats.pending_comments} pending`,
+          trend: data.stats.pending_comments > 0 ? 'down' : 'up',
+          icon: ChatDotRound
+        },
+        {
+          label: 'Total Views',
+          value: formatNumber(data.stats.total_views),
+          change: `+${formatNumber(data.stats.total_likes)} likes`,
+          trend: 'up',
+          icon: TrendCharts
+        }
+      ]
+
+      recentActivities.value = (data.recent_activities || []).map((activity: RecentActivity) => ({
+        ...activity,
+        time: getRelativeTime(activity.time)
+      }))
+    }
+  } catch (error) {
+    console.error('Failed to fetch dashboard data:', error)
+  }
+}
+
+const refreshData = () => {
+  fetchDashboardData()
+}
+
+onMounted(() => {
+  fetchDashboardData()
+})
 </script>
 
 <style scoped>

@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { postService, type Post } from '../api/cms'
+import { postService, searchService, type Post } from '../api/cms'
 
 const route = useRoute()
 const router = useRouter()
@@ -103,28 +103,30 @@ watch(() => route.query.q, () => {
 
 const performSearch = async () => {
   if (!searchQuery.value.trim()) return
-  
+
   loading.value = true
   router.push({ query: { q: searchQuery.value } })
-  
+
   try {
-    const res: any = await postService.list({
-      page: currentPage.value,
-      per_page: perPage,
-      status: 'published'
-    })
-    
-    const query = searchQuery.value.toLowerCase()
-    posts.value = (res.data || []).filter((p: Post) => 
-      p.title.toLowerCase().includes(query) ||
-      (p.excerpt && p.excerpt.toLowerCase().includes(query)) ||
-      (p.content && p.content.toLowerCase().includes(query)) ||
-      p.tags?.some((t: any) => t.name.toLowerCase().includes(query))
+    const res: any = await searchService.search(
+      searchQuery.value,
+      { page: currentPage.value, per_page: perPage }
     )
-    totalPosts.value = posts.value.length
+
+    if (res.success && res.data) {
+      posts.value = res.data
+      totalPosts.value = res.meta?.total || res.data.length
+    } else if (Array.isArray(res)) {
+      posts.value = res
+      totalPosts.value = res.length
+    } else {
+      posts.value = []
+      totalPosts.value = 0
+    }
   } catch (error) {
-    posts.value = generateMockPosts()
-    totalPosts.value = posts.value.length
+    console.error('Search error:', error)
+    posts.value = []
+    totalPosts.value = 0
   } finally {
     loading.value = false
   }
@@ -155,16 +157,6 @@ const highlightText = (text: string) => {
   const regex = new RegExp(`(${searchQuery.value})`, 'gi')
   return text.replace(regex, '<mark>$1</mark>')
 }
-
-const generateMockPosts = (): Post[] => [
-  {
-    id: 1, title: 'Vue 3 Composition API 完全指南', slug: 'vue3-composition-api-guide', content: 'Vue 3 Composition API...', excerpt: '深入理解 Vue 3 的 Composition API，掌握现代 Vue 开发的核心技能。',
-    featured_image: 'https://picsum.photos/800/400?random=1', status: 'published', author_id: 1, category_id: 1, view_count: 1234, like_count: 89, comment_count: 23,
-    published_at: '2024-01-15T10:30:00Z', created_at: '2024-01-14T08:00:00Z', updated_at: '2024-01-15T10:30:00Z',
-    category: { id: 1, name: '前端开发', slug: 'frontend', description: '', parent_id: null, sort: 1 },
-    tags: [{ id: 1, name: 'Vue', slug: 'vue', count: 10 }]
-  }
-]
 </script>
 
 <style scoped>

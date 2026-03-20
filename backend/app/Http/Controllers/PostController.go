@@ -395,3 +395,112 @@ func (c *PostController) Publish(ctx context.Context, hCtx *app.RequestContext) 
 
 	response.Success(hCtx, post, "Post published successfully")
 }
+
+// Search 搜索文章
+// @Summary      搜索文章
+// @Description  根据关键词搜索文章
+// @Tags         Posts
+// @Accept       json
+// @Produce      json
+// @Param        q query string true "搜索关键词"
+// @Param        page query int false "页码" default(1)
+// @Param        per_page query int false "每页数量" default(20)
+// @Success      200 {object} response.Response
+// @Router       /api/search [get]
+func (c *PostController) Search(ctx context.Context, hCtx *app.RequestContext) {
+	db := database.GetDB()
+
+	q := string(hCtx.Query("q"))
+	if q == "" {
+		response.BadRequest(hCtx, "Search keyword is required")
+		return
+	}
+
+	page, _ := strconv.Atoi(string(hCtx.Query("page")))
+	if page < 1 {
+		page = 1
+	}
+	perPage, _ := strconv.Atoi(string(hCtx.Query("per_page")))
+	if perPage < 1 || perPage > 100 {
+		perPage = 20
+	}
+
+	var posts []models.Post
+	query := db.Model(&models.Post{}).Where("status = ?", "published")
+
+	searchPattern := "%" + q + "%"
+	query = query.Where("title LIKE ? OR content LIKE ? OR excerpt LIKE ?", searchPattern, searchPattern, searchPattern)
+
+	var total int64
+	query.Count(&total)
+
+	offset := (page - 1) * perPage
+	if err := query.
+		Preload("Author").
+		Preload("Category").
+		Preload("Tags").
+		Order("created_at DESC").
+		Offset(offset).
+		Limit(perPage).
+		Find(&posts).Error; err != nil {
+		response.ServerError(hCtx, "Failed to search posts")
+		return
+	}
+
+	meta := response.NewMeta(page, perPage, total)
+	response.SuccessWithMeta(hCtx, posts, meta, "")
+}
+
+// Like 点赞文章
+// @Summary      点赞文章
+// @Description  为指定文章点赞
+// @Tags         Posts
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "文章ID"
+// @Success      200 {object} response.Response
+// @Router       /api/posts/{id}/like [post]
+func (c *PostController) Like(ctx context.Context, hCtx *app.RequestContext) {
+	id := hCtx.Param("id")
+
+	db := database.GetDB()
+	var post models.Post
+
+	if err := db.First(&post, id).Error; err != nil {
+		response.NotFound(hCtx, "Post not found")
+		return
+	}
+
+	db.Model(&post).UpdateColumn("like_count", post.LikeCount+1)
+
+	response.Success(hCtx, map[string]interface{}{
+		"like_count": post.LikeCount + 1,
+	}, "Post liked successfully")
+}
+
+// View 增加浏览量
+// @Summary      增加浏览量
+// @Description  为指定文章增加浏览次数
+// @Tags         Posts
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "文章ID"
+// @Success      200 {object} response.Response
+// @Router       /api/posts/{id}/view [post]
+func (c *PostController) View(ctx context.Context, hCtx *app.RequestContext) {
+	id := hCtx.Param("id")
+
+	db := database.GetDB()
+	var post models.Post
+
+	if err := db.First(&post, id).Error; err != nil {
+		response.NotFound(hCtx, "Post not found")
+		return
+	}
+
+	db.Model(&post).UpdateColumn("view_count", post.ViewCount+1)
+
+	response.Success(hCtx, map[string]interface{}{
+		"view_count": post.ViewCount + 1,
+	}, "View recorded")
+}

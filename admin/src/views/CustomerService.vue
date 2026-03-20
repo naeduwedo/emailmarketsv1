@@ -136,27 +136,23 @@
         </template>
         <div class="stats-grid">
           <div class="stat-item">
-            <div class="stat-number">{{ stats.totalAgents }}</div>
-            <div class="stat-label">总客服数</div>
+            <div class="stat-number">{{ stats.total_sessions }}</div>
+            <div class="stat-label">总会话数</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number" :style="{ color: '#67C23A' }">{{ stats.onlineAgents }}</div>
-            <div class="stat-label">在线客服</div>
+            <div class="stat-number" :style="{ color: '#67C23A' }">{{ stats.active_sessions }}</div>
+            <div class="stat-label">活跃会话</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number" :style="{ color: '#E6A23C' }">{{ stats.busyAgents }}</div>
-            <div class="stat-label">忙碌客服</div>
+            <div class="stat-number" :style="{ color: '#409EFF' }">{{ stats.completed_sessions }}</div>
+            <div class="stat-label">已完成会话</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number" :style="{ color: '#F56C6C' }">{{ stats.offlineAgents }}</div>
-            <div class="stat-label">离线客服</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-number">{{ stats.avgResponseTime }}s</div>
+            <div class="stat-number">{{ stats.avg_response_time }}s</div>
             <div class="stat-label">平均响应时间</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number">{{ stats.satisfactionRate }}%</div>
+            <div class="stat-number">{{ stats.satisfaction }}%</div>
             <div class="stat-label">满意度</div>
           </div>
         </div>
@@ -205,8 +201,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import axios from 'axios'
 
-// Types
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
+
 interface CustomerServiceAgent {
   id: string
   name: string
@@ -228,7 +226,14 @@ interface Conversation {
   status: 'ongoing' | 'completed' | 'transferred'
 }
 
-// Reactive data
+interface CSSStatus {
+  total_sessions: number
+  active_sessions: number
+  completed_sessions: number
+  avg_response_time: number
+  satisfaction: number
+}
+
 const loading = ref(false)
 const agents = ref<CustomerServiceAgent[]>([])
 const filteredAgents = ref<CustomerServiceAgent[]>([])
@@ -239,17 +244,14 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const totalAgents = ref(0)
 
-// Stats
-const stats = ref({
-  totalAgents: 0,
-  onlineAgents: 0,
-  busyAgents: 0,
-  offlineAgents: 0,
-  avgResponseTime: 0,
-  satisfactionRate: 0
+const stats = ref<CSSStatus>({
+  total_sessions: 0,
+  active_sessions: 0,
+  completed_sessions: 0,
+  avg_response_time: 0,
+  satisfaction: 0
 })
 
-// Dialog controls
 const dialogVisible = ref(false)
 const isEdit = ref(false)
 const dialogTitle = ref('')
@@ -265,19 +267,35 @@ const currentAgent = ref<CustomerServiceAgent>({
   description: ''
 })
 
-// Initialize
-onMounted(() => {
-  loadAgents()
-  loadConversations()
-  calculateStats()
-})
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
-// Methods
+const loadCSSStatus = async () => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/css/status`, {
+      headers: getAuthHeaders()
+    })
+
+    if (response.data.success) {
+      stats.value = {
+        total_sessions: response.data.data.total_sessions || 0,
+        active_sessions: response.data.data.active_sessions || 0,
+        completed_sessions: response.data.data.completed_sessions || 0,
+        avg_response_time: response.data.data.avg_response_time || 0,
+        satisfaction: response.data.data.satisfaction || 0
+      }
+    }
+  } catch (error) {
+    console.error('Load CSS status error:', error)
+  }
+}
+
 const loadAgents = async () => {
   loading.value = true
   try {
-    // In a real app, this would fetch from the backend
-    // For now, we'll use mock data
+    // 模拟客服数据（实际系统中可能从后端获取）
     const mockAgents: CustomerServiceAgent[] = [
       {
         id: 'cs1',
@@ -324,7 +342,7 @@ const loadAgents = async () => {
         description: '专业处理客户投诉'
       },
     ]
-    
+
     agents.value = mockAgents
     totalAgents.value = mockAgents.length
     filterAgents()
@@ -337,7 +355,6 @@ const loadAgents = async () => {
 }
 
 const loadConversations = async () => {
-  // Mock conversation data
   recentConversations.value = [
     {
       id: 'conv1',
@@ -375,31 +392,27 @@ const loadConversations = async () => {
 }
 
 const calculateStats = () => {
-  stats.value.totalAgents = agents.value.length
-  stats.value.onlineAgents = agents.value.filter(a => a.status === 'online').length
-  stats.value.busyAgents = agents.value.filter(a => a.status === 'busy').length
-  stats.value.offlineAgents = agents.value.filter(a => a.status === 'offline').length
-  stats.value.avgResponseTime = 24 // Mock value
-  stats.value.satisfactionRate = 95 // Mock value
+  stats.value.total_sessions = agents.value.length
+  stats.value.active_sessions = agents.value.filter(a => a.status === 'online' || a.status === 'busy').length
+  stats.value.completed_sessions = agents.value.filter(a => a.status === 'offline').length
 }
 
 const filterAgents = () => {
   let result = agents.value
-  
+
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
-    result = result.filter(agent => 
-      agent.name.toLowerCase().includes(query) || 
+    result = result.filter(agent =>
+      agent.name.toLowerCase().includes(query) ||
       agent.email.toLowerCase().includes(query) ||
       agent.displayName.toLowerCase().includes(query)
     )
   }
-  
+
   if (filterStatus.value) {
     result = result.filter(agent => agent.status === filterStatus.value)
   }
-  
-  // Apply pagination
+
   const start = (currentPage.value - 1) * pageSize.value
   const end = start + pageSize.value
   filteredAgents.value = result.slice(start, end)
@@ -431,7 +444,7 @@ const showCreateDialog = () => {
 const editAgent = (agent: CustomerServiceAgent) => {
   isEdit.value = true
   dialogTitle.value = '编辑客服'
-  currentAgent.value = { 
+  currentAgent.value = {
     id: agent.id,
     name: agent.name,
     email: agent.email,
@@ -451,16 +464,14 @@ const saveAgent = async () => {
       ElMessage.error('姓名和邮箱不能为空')
       return
     }
-    
+
     if (isEdit.value) {
-      // Update existing agent
       const index = agents.value.findIndex(a => a.id === currentAgent.value.id)
       if (index !== -1) {
         agents.value[index] = { ...currentAgent.value }
       }
       ElMessage.success('客服信息更新成功')
     } else {
-      // Create new agent
       const newAgent: CustomerServiceAgent = {
         id: `cs_${Date.now()}`,
         name: currentAgent.value.name,
@@ -475,7 +486,7 @@ const saveAgent = async () => {
       agents.value.unshift(newAgent)
       ElMessage.success('客服创建成功')
     }
-    
+
     dialogVisible.value = false
     filterAgents()
     calculateStats()
@@ -492,11 +503,10 @@ const assignTickets = async (agent: CustomerServiceAgent) => {
       '确认分配',
       { type: 'warning' }
     )
-    
-    // In a real app, this would call the backend API
+
     ElMessage.success(`已为 ${agent.displayName} 分配新工单`)
   } catch (error) {
-    console.log('Ticket assignment cancelled')
+    // Cancelled
   }
 }
 
@@ -508,18 +518,17 @@ const toggleStatus = async (agent: CustomerServiceAgent) => {
       '确认状态变更',
       { type: 'warning' }
     )
-    
+
     agent.status = newStatus
     ElMessage.success(`${newStatus === 'online' ? '设置为在线' : '设置为离线'}成功`)
     calculateStats()
   } catch (error) {
-    console.log('Status toggle cancelled')
+    // Cancelled
   }
 }
 
 const viewConversation = (conversation: Conversation) => {
   ElMessage.info(`查看对话记录: ${conversation.id}`)
-  // In a real app, this would navigate to the conversation details
 }
 
 const getDepartmentText = (dept: string) => {
@@ -592,6 +601,13 @@ const handleCurrentChange = (page: number) => {
   currentPage.value = page
   filterAgents()
 }
+
+onMounted(() => {
+  loadAgents()
+  loadConversations()
+  calculateStats()
+  loadCSSStatus()
+})
 </script>
 
 <style scoped>

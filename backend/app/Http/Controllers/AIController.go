@@ -555,8 +555,8 @@ func (c *AIController) SaveAIConfig(ctx context.Context, hCtx *app.RequestContex
 		return
 	}
 
-	envPath := filepath.Join("config", "ai.env")
-	os.MkdirAll(filepath.Dir(envPath), 0755)
+	envPath := filepath.Join("cfg", "ai.env")
+	os.MkdirAll(filepath.Join("cfg"), 0755)
 
 	var lines []string
 	lines = append(lines, "# AI Configuration")
@@ -639,8 +639,8 @@ func (c *AIController) SaveCSSConfig(ctx context.Context, hCtx *app.RequestConte
 		return
 	}
 
-	envPath := filepath.Join("config", "css.env")
-	os.MkdirAll(filepath.Dir(envPath), 0755)
+	envPath := filepath.Join("cfg", "css.env")
+	os.MkdirAll(filepath.Join("cfg"), 0755)
 
 	lines := []string{
 		"# CSS Configuration",
@@ -676,7 +676,7 @@ func getEnv(key, defaultValue string) string {
 
 	envFiles := []string{"ai.env", "css.env", "mail.env", "security.env"}
 	for _, envFile := range envFiles {
-		envPath := filepath.Join("config", envFile)
+		envPath := filepath.Join("cfg", envFile)
 		if data, err := os.ReadFile(envPath); err == nil {
 			lines := strings.Split(string(data), "\n")
 			for _, line := range lines {
@@ -811,8 +811,8 @@ func (c *AIController) SaveMailConfig(ctx context.Context, hCtx *app.RequestCont
 		return
 	}
 
-	envPath := filepath.Join("config", "mail.env")
-	os.MkdirAll(filepath.Dir(envPath), 0755)
+	envPath := filepath.Join("cfg", "mail.env")
+	os.MkdirAll(filepath.Join("cfg"), 0755)
 
 	lines := []string{
 		"# Mail Configuration",
@@ -910,8 +910,8 @@ func (c *AIController) SaveSecurityConfig(ctx context.Context, hCtx *app.Request
 		return
 	}
 
-	envPath := filepath.Join("config", "security.env")
-	os.MkdirAll(filepath.Dir(envPath), 0755)
+	envPath := filepath.Join("cfg", "security.env")
+	os.MkdirAll(filepath.Join("cfg"), 0755)
 
 	lines := []string{
 		"# Security Configuration",

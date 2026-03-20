@@ -14,6 +14,7 @@ import (
 	"github.com/clarkzhu2020/aidecms/internal/app/services"
 	"github.com/clarkzhu2020/aidecms/pkg/css"
 	"github.com/clarkzhu2020/aidecms/pkg/framework"
+	"github.com/cloudwego/hertz/pkg/common/hlog"
 )
 
 func APIRoutes(app *framework.Application) {
@@ -40,6 +41,7 @@ func APIRoutes(app *framework.Application) {
 	tagController := controllers.NewTagController()
 	menuController := controllers.NewMenuController()
 	commentController := controllers.NewCommentController()
+	dashboardController := controllers.NewDashboardController()
 
 	// Payments
 	paymentController := controllers.NewPaymentController()
@@ -56,10 +58,14 @@ func APIRoutes(app *framework.Application) {
 
 	// Customer Service (智能客服系统)
 	var csController *controllers.CustomerServiceController
-	if getConfigBool("CSS_ENABLED", false) {
+	cssEnabled := getConfigBool("CSS_ENABLED", false)
+	hlog.Infof("[Init] CSS_ENABLED check: %t (env: '%s', config file: checked)", cssEnabled, os.Getenv("CSS_ENABLED"))
+	if cssEnabled {
 		engine, wsManager := css.InitCustomerServiceSystem(app.DB.DB, manager)
 		csController = controllers.NewCustomerServiceController()
 		csController.Init(engine, wsManager)
+	} else {
+		hlog.Warnf("[Init] CSS is disabled, customer service system will not be initialized")
 	}
 	mdService := services.NewMarketDataService(app.ClickHouse)
 	exController := controllers.NewExchangeController(mdService)
@@ -97,6 +103,7 @@ func APIRoutes(app *framework.Application) {
 			r.GET("/api/mail/test", adapters.HertzToFramework(mailController.TestConnection))
 			r.GET("/api/mail/config", adapters.HertzToFramework(mailController.GetMailConfig))
 			r.GET("/api/mail/validate", adapters.HertzToFramework(mailController.ValidateEmail))
+			r.POST("/api/subscribe", adapters.HertzToFramework(mailController.SendMail))
 		}
 
 		// Multi Mail (多服务器支持，推荐用于群发）
@@ -114,6 +121,9 @@ func APIRoutes(app *framework.Application) {
 		// CMS Public
 		r.GET("/api/posts", adapters.HertzToFramework(postController.List))
 		r.GET("/api/posts/:id", adapters.HertzToFramework(postController.Get))
+		r.POST("/api/posts/:id/like", adapters.HertzToFramework(postController.Like))
+		r.POST("/api/posts/:id/view", adapters.HertzToFramework(postController.View))
+		r.GET("/api/search", adapters.HertzToFramework(postController.Search))
 		r.GET("/api/categories", adapters.HertzToFramework(categoryController.List))
 
 		// Customer Service (智能客服系统)
@@ -123,6 +133,12 @@ func APIRoutes(app *framework.Application) {
 			r.GET("/api/css/history/:session_id", adapters.HertzToFramework(csController.GetHistory))
 			r.POST("/api/css/session/:session_id/close", adapters.HertzToFramework(csController.CloseSession))
 			r.GET("/api/css/status", adapters.HertzToFramework(csController.GetStatus))
+			r.GET("/api/css/kb/documents", adapters.HertzToFramework(csController.ListDocuments))
+			r.GET("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.GetDocument))
+			r.POST("/api/css/kb/documents", adapters.HertzToFramework(csController.CreateDocument))
+			r.PUT("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.UpdateDocument))
+			r.DELETE("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.DeleteDocument))
+			r.POST("/api/css/kb/documents/:id/index", adapters.HertzToFramework(csController.IndexDocument))
 		}
 		r.GET("/api/categories/:id", adapters.HertzToFramework(categoryController.Get))
 		r.GET("/api/tags", adapters.HertzToFramework(tagController.List))
@@ -203,6 +219,12 @@ func APIRoutes(app *framework.Application) {
 		// CMS Admin
 		cmsGroup := r.Group("/api/cms", middleware.JWTMiddleware())
 		{
+			cmsGroup.GET("/dashboard", adapters.HertzToFramework(dashboardController.GetDashboard))
+			cmsGroup.GET("/users", adapters.ControllerToFramework(userController.List))
+			cmsGroup.GET("/users/:id", adapters.ControllerToFramework(userController.Get))
+			cmsGroup.POST("/users", adapters.ControllerToFramework(userController.Create))
+			cmsGroup.PUT("/users/:id", adapters.ControllerToFramework(userController.Update))
+			cmsGroup.DELETE("/users/:id", adapters.ControllerToFramework(userController.Delete))
 			cmsGroup.POST("/posts", adapters.HertzToFramework(postController.Create))
 			cmsGroup.PUT("/posts/:id", adapters.HertzToFramework(postController.Update))
 			cmsGroup.DELETE("/posts/:id", adapters.HertzToFramework(postController.Delete))
@@ -283,7 +305,7 @@ func getConfigBool(key string, defaultValue bool) bool {
 			return boolVal
 		}
 	}
-	cssEnvPath := filepath.Join("config", "css.env")
+	cssEnvPath := filepath.Join("cfg", "css.env")
 	if data, err := os.ReadFile(cssEnvPath); err == nil {
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines {

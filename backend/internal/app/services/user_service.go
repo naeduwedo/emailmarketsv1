@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/clarkzhu2020/aidecms/config"
@@ -173,4 +174,88 @@ func (s *UserService) ParseJWT(tokenString string) (uint, error) {
 	}
 
 	return uint(userID), nil
+}
+
+// ListUsers 获取用户列表
+func (s *UserService) ListUsers(page, perPage int) ([]models.User, int64, error) {
+	var users []models.User
+	var total int64
+
+	query := s.DB.Model(&models.User{})
+	query.Count(&total)
+
+	offset := (page - 1) * perPage
+	if err := query.Offset(offset).Limit(perPage).Order("created_at DESC").Find(&users).Error; err != nil {
+		return nil, 0, err
+	}
+
+	return users, total, nil
+}
+
+// GetUserByIDString 通过字符串ID获取用户
+func (s *UserService) GetUserByIDString(id string) (*models.User, error) {
+	userID, err := strconv.ParseUint(id, 10, 32)
+	if err != nil {
+		return nil, errors.New("Invalid user ID")
+	}
+
+	var user models.User
+	if err := s.DB.First(&user, userID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("用户不存在")
+		}
+		return nil, err
+	}
+	return &user, nil
+}
+
+// UpdateUser 更新用户
+func (s *UserService) UpdateUser(id, username, email, password, firstName, lastName, status string) (*models.User, error) {
+	user, err := s.GetUserByIDString(id)
+	if err != nil {
+		return nil, err
+	}
+
+	if username != "" {
+		user.Username = username
+	}
+	if email != "" {
+		user.Email = email
+	}
+	if firstName != "" {
+		user.FirstName = firstName
+	}
+	if lastName != "" {
+		user.LastName = lastName
+	}
+	if status != "" {
+		user.Status = status
+	}
+	if password != "" {
+		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return nil, err
+		}
+		user.Password = string(hashedPassword)
+	}
+
+	if err := s.DB.Save(&user).Error; err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+// DeleteUser 删除用户
+func (s *UserService) DeleteUser(id string) error {
+	user, err := s.GetUserByIDString(id)
+	if err != nil {
+		return err
+	}
+
+	if err := s.DB.Delete(&user).Error; err != nil {
+		return err
+	}
+
+	return nil
 }

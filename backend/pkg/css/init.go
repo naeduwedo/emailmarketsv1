@@ -22,7 +22,7 @@ var cssEnvCache = make(map[string]string)
 
 func loadCSSEnvFile() {
 	cssEnvCache = make(map[string]string)
-	envPath := filepath.Join("config", "css.env")
+	envPath := filepath.Join("cfg", "css.env")
 	data, err := os.ReadFile(envPath)
 	if err != nil {
 		return
@@ -47,7 +47,7 @@ func loadCSSEnvFile() {
 
 func loadAIEnvFile() map[string]string {
 	aiEnvCache := make(map[string]string)
-	envPath := filepath.Join("config", "ai.env")
+	envPath := filepath.Join("cfg", "ai.env")
 	data, err := os.ReadFile(envPath)
 	if err != nil {
 		return aiEnvCache
@@ -97,6 +97,26 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager interface{}) (*CSSEngine, 
 	hlog.Infof("[CSS] Config: model=%s, top_k=%d, confidence=%.2f",
 		config.DefaultModel, config.TopK, config.ConfidenceThreshold)
 
+	// 自动迁移CSS相关数据库表（已通过SQL文件初始化，跳过AutoMigrate以避免PostgreSQL类型兼容问题）
+	// hlog.Infof("[CSS] Migrating database tables...")
+	// if err := db.AutoMigrate(
+	// 	// conversation包的表（用于运行时会话管理）
+	// 	&conversation.Session{},
+	// 	&conversation.Message{},
+	// 	// models包的表（用于持久化存储）
+	// 	&models.CSSSession{},
+	// 	&models.CSSMessage{},
+	// 	&models.KBDocument{},
+	// 	&models.KBChunk{},
+	// 	&models.CSAgent{},
+	// 	&models.CSTransfer{},
+	// 	&models.CSSFeedback{},
+	// ); err != nil {
+	// 	hlog.Errorf("[CSS] Failed to migrate database tables: %v", err)
+	// } else {
+	// 	hlog.Infof("[CSS] Database tables migrated successfully")
+	// }
+
 	convManager := conversation.NewManager(db)
 	hlog.Infof("[CSS] Conversation manager initialized")
 
@@ -108,29 +128,29 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager interface{}) (*CSSEngine, 
 
 	var chatModel *ollama.ChatModel
 	var err error
-	if config.ConfidenceThreshold > 0 {
-		chatModel, err = ollama.NewChatModel(ctx, &ollama.ChatModelConfig{
-			BaseURL: ollamaBaseURL,
-			Model:   ollamaModel,
-		})
-		if err != nil {
-			hlog.Warnf("[CSS] Failed to create Ollama chat model: %v", err)
-			chatModel = nil
-		} else {
-			hlog.Infof("[CSS] Ollama chat model initialized: %s", ollamaModel)
-		}
+
+	hlog.Infof("[CSS] Initializing Ollama chat model: baseURL=%s, model=%s", ollamaBaseURL, ollamaModel)
+	chatModel, err = ollama.NewChatModel(ctx, &ollama.ChatModelConfig{
+		BaseURL: ollamaBaseURL,
+		Model:   ollamaModel,
+	})
+	if err != nil {
+		hlog.Warnf("[CSS] Failed to create Ollama chat model: %v (AI chat will be disabled)", err)
+		chatModel = nil
+	} else {
+		hlog.Infof("[CSS] Ollama chat model initialized successfully: %s", ollamaModel)
 	}
 
 	kbService := kb.NewService(db)
 	hlog.Infof("[CSS] Knowledge base service initialized")
 
 	var ragRetriever *rag.Retriever
-	_, err = rag.NewEmbedder(ctx, ollamaBaseURL, embedderModel)
+	embedder, err := rag.NewEmbedder(ctx, ollamaBaseURL, embedderModel)
 	if err != nil {
 		hlog.Warnf("[CSS] Failed to create RAG embedder: %v (RAG disabled)", err)
 	} else {
 		hlog.Infof("[CSS] RAG embedder initialized: %s", embedderModel)
-		ragRetriever, err = rag.NewRetriever(ctx, db, ollamaBaseURL, embedderModel, kbService)
+		ragRetriever, err = rag.NewRetriever(ctx, db, embedder, kbService)
 		if err != nil {
 			hlog.Warnf("[CSS] Failed to create RAG retriever: %v", err)
 		} else {
@@ -138,7 +158,7 @@ func InitCustomerServiceSystem(db *gorm.DB, aiManager interface{}) (*CSSEngine, 
 		}
 	}
 
-	engine := NewCSSEngine(chatModel, ragRetriever, convManager, config)
+	engine := NewCSSEngine(chatModel, ragRetriever, kbService, convManager, config)
 	hlog.Infof("[CSS] Core engine initialized")
 
 	wsManager := NewWSManager(engine)

@@ -248,20 +248,31 @@ function connectWebSocket() {
         connected.value = true
         break
 
+      case 'typing':
+        // 正在输入状态
+        isTyping.value = true
+        break
+
+      case 'stop_typing':
+        isTyping.value = false
+        break
+
       case 'message':
         isTyping.value = false
+        // 后端消息格式: { Type: "message", From: "assistant", Data: { content, confidence, sources, ... } }
+        const msgData = data.data || {}
         addMessage({
-          role: data.role,
-          content: data.content,
+          role: data.from || 'assistant',
+          content: msgData.content || data.content || '',
           timestamp: Date.now(),
-          confidence: data.confidence,
-          sources: data.sources,
-          actions: data.actions,
-          transferTo: data.transfer_to
+          confidence: msgData.confidence || data.confidence,
+          sources: msgData.sources || data.sources,
+          actions: msgData.actions || data.actions,
+          transferTo: msgData.transfer_to || data.transfer_to
         })
 
         // 检查是否转接
-        if (data.transfer_to) {
+        if (msgData.transfer_to) {
           isTransferred.value = true
         }
 
@@ -269,12 +280,16 @@ function connectWebSocket() {
 
       case 'error':
         isTyping.value = false
-        console.error('[CSS] Error:', data.message)
+        console.error('[CSS] Error:', data.data?.error || 'Unknown error')
+        addMessage({
+          role: 'assistant',
+          content: '抱歉，服务出现问题，请稍后重试。',
+          timestamp: Date.now()
+        })
         break
 
-      case 'ping':
-        // 响应心跳
-        ws?.send(JSON.stringify({ type: 'pong' }))
+      case 'pong':
+        // 心跳响应
         break
     }
 

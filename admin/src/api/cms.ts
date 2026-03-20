@@ -235,10 +235,10 @@ const mediaService = {
     })
   },
   update: (id: number, data: Partial<Media>) => {
-    return api.put<ApiResponse<Media>>(`/api/media/${id}`, data)
+    return api.put<ApiResponse<Media>>(`/api/cms/media/${id}`, data)
   },
   delete: (id: number) => {
-    return api.delete(`/api/media/${id}`)
+    return api.delete(`/api/cms/media/${id}`)
   }
 }
 
@@ -274,16 +274,16 @@ const commentService = {
     return api.post<ApiResponse<Comment>>('/api/comments', data)
   },
   update: (id: number, data: Partial<Comment>) => {
-    return api.put<ApiResponse<Comment>>(`/api/comments/${id}`, data)
+    return api.put<ApiResponse<Comment>>(`/api/cms/comments/${id}`, data)
   },
   delete: (id: number) => {
-    return api.delete(`/api/comments/${id}`)
+    return api.delete(`/api/cms/comments/${id}`)
   },
   approve: (id: number) => {
-    return api.post(`/api/comments/${id}/approve`)
+    return api.post(`/api/cms/comments/${id}/approve`)
   },
   markAsSpam: (id: number) => {
-    return api.post(`/api/comments/${id}/spam`)
+    return api.post(`/api/cms/comments/${id}/spam`)
   }
 }
 

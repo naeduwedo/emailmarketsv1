@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/clarkzhu2020/aidecms/internal/app/services"
 	"github.com/clarkzhu2020/aidecms/pkg/framework"
@@ -40,6 +41,25 @@ type UpdateProfileRequest struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 	Avatar    string `json:"avatar"`
+}
+
+// 创建管理员用户请求
+type CreateUserRequest struct {
+	Username  string `json:"username" binding:"required"`
+	Email     string `json:"email" binding:"required,email"`
+	Password  string `json:"password" binding:"required,min=6"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+}
+
+// 更新管理员用户请求
+type UpdateUserRequest struct {
+	Username  string `json:"username"`
+	Email     string `json:"email"`
+	Password  string `json:"password"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Status    string `json:"status"`
 }
 
 // Register 用户注册
@@ -86,12 +106,6 @@ func (c *UserController) Login(ctx context.Context, reqCtx *framework.RequestCon
 		})
 		return
 	}
-
-	reqCtx.JSON(200, map[string]interface{}{
-		"message":  "Login endpoint reached",
-		"username": req.UsernameOrEmail,
-	})
-	return
 
 	// 调用用户服务登录
 	user, token, err := c.UserService.Login(req.UsernameOrEmail, req.Password)
@@ -166,6 +180,125 @@ func (c *UserController) UpdateProfile(ctx context.Context, reqCtx *framework.Re
 	// 返回更新后的用户资料
 	reqCtx.JSON(200, map[string]interface{}{
 		"user": user.ToProfile(),
+	})
+}
+
+// List 获取用户列表
+func (c *UserController) List(ctx context.Context, reqCtx *framework.RequestContext) {
+	page, _ := strconv.Atoi(string(reqCtx.Query("page")))
+	if page < 1 {
+		page = 1
+	}
+	perPage, _ := strconv.Atoi(string(reqCtx.Query("per_page")))
+	if perPage < 1 || perPage > 100 {
+		perPage = 20
+	}
+
+	users, total, err := c.UserService.ListUsers(page, perPage)
+	if err != nil {
+		reqCtx.JSON(500, map[string]interface{}{
+			"error": "Failed to fetch users",
+		})
+		return
+	}
+
+	meta := map[string]interface{}{
+		"current_page": page,
+		"per_page":     perPage,
+		"total":        total,
+		"total_pages":  (total + int64(perPage) - 1) / int64(perPage),
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data":    users,
+		"meta":    meta,
+	})
+}
+
+// Get 获取单个用户
+func (c *UserController) Get(ctx context.Context, reqCtx *framework.RequestContext) {
+	id := reqCtx.Param("id")
+
+	user, err := c.UserService.GetUserByIDString(id)
+	if err != nil {
+		reqCtx.JSON(404, map[string]interface{}{
+			"error": "User not found",
+		})
+		return
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data":    user,
+	})
+}
+
+// Create 创建用户
+func (c *UserController) Create(ctx context.Context, reqCtx *framework.RequestContext) {
+	var req CreateUserRequest
+	if err := reqCtx.BindJSON(&req); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": "Invalid request data",
+		})
+		return
+	}
+
+	user, err := c.UserService.Register(req.Username, req.Email, req.Password, req.FirstName, req.LastName)
+	if err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	reqCtx.JSON(201, map[string]interface{}{
+		"success": true,
+		"data":    user,
+	})
+}
+
+// Update 更新用户
+func (c *UserController) Update(ctx context.Context, reqCtx *framework.RequestContext) {
+	id := reqCtx.Param("id")
+
+	var req UpdateUserRequest
+	if err := reqCtx.BindJSON(&req); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": "Invalid request data",
+		})
+		return
+	}
+
+	user, err := c.UserService.UpdateUser(id, req.Username, req.Email, req.Password, req.FirstName, req.LastName, req.Status)
+	if err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data":    user,
+	})
+}
+
+// Delete 删除用户
+func (c *UserController) Delete(ctx context.Context, reqCtx *framework.RequestContext) {
+	id := reqCtx.Param("id")
+
+	err := c.UserService.DeleteUser(id)
+	if err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "User deleted successfully",
 	})
 }
 

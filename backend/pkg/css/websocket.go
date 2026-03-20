@@ -14,9 +14,10 @@ import (
 
 // WebSocketMessage WebSocket消息
 type WebSocketMessage struct {
-	Type string      `json:"type"`
-	Data interface{} `json:"data"`
-	From string      `json:"from,omitempty"`
+	Type    string      `json:"type"`
+	Data    interface{} `json:"data"`
+	From    string      `json:"from,omitempty"`
+	Content string      `json:"content,omitempty"` // 支持前端直接发送的content字段
 }
 
 // WSClient WebSocket客户端
@@ -27,6 +28,8 @@ type WSClient struct {
 	Send       chan WebSocketMessage
 	Engine     *CSSEngine
 	Connection *websocket.Conn
+	closed     bool
+	mu         sync.Mutex
 }
 
 // WSManager WebSocket管理器
@@ -100,8 +103,14 @@ func (m *WSManager) Register(ctx context.Context, c *app.RequestContext, conn *w
 
 // Unregister 注销客户端
 func (m *WSManager) Unregister(client *WSClient) {
+	client.mu.Lock()
+	if client.closed {
+		client.mu.Unlock()
+		return
+	}
+	client.closed = true
+	client.mu.Unlock()
 	m.unregister <- client
-	close(client.Send)
 }
 
 // SendLoop 发送消息循环
@@ -243,24 +252,27 @@ func (m *WSManager) handleClientMessage(ctx context.Context, client *WSClient, m
 
 // handleUserMessage 处理用户消息
 func (m *WSManager) handleUserMessage(ctx context.Context, client *WSClient, msg *WebSocketMessage) {
-	hlog.CtxInfof(ctx, "[WS] handleUserMessage: Type=%s, Data=%+v", msg.Type, msg.Data)
+	hlog.CtxInfof(ctx, "[WS] handleUserMessage: Type=%s, Data=%+v, Content=%s", msg.Type, msg.Data, msg.Content)
 
 	var question string
 
-	// 支持新旧两种格式
-	// 新格式: {"type":"message","data":{"question":"xxx"}}
-	// 旧格式: {"type":"message","content":"xxx"}
-	if msg.Data != nil {
+	// 优先从 msg.Content 获取 (前端直接发送: {"type":"message","content":"xxx"})
+	if msg.Content != "" {
+		question = msg.Content
+	}
+
+	// 备选: 从 msg.Data 中查找 question (新格式: {"type":"message","data":{"question":"xxx"}})
+	if question == "" && msg.Data != nil {
 		if dataMap, ok := msg.Data.(map[string]interface{}); ok {
-			if q, ok := dataMap["question"].(string); ok {
+			if q, ok := dataMap["question"].(string); ok && q != "" {
 				question = q
 			}
 		}
 	}
 
-	// 尝试从旧格式的 content 字段获取
-	if question == "" {
-		if content, ok := msg.Data.(string); ok {
+	// 备选: 从 msg.Data 中查找 content (旧格式: {"type":"message","data":"xxx"})
+	if question == "" && msg.Data != nil {
+		if content, ok := msg.Data.(string); ok && content != "" {
 			question = content
 		}
 	}

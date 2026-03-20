@@ -18,11 +18,7 @@ type Retriever struct {
 }
 
 // NewRetriever 创建RAG检索器
-func NewRetriever(ctx context.Context, db *gorm.DB, embedderBaseURL, embedderModel string, kbService *kb.Service) (*Retriever, error) {
-	embedder, err := NewEmbedder(ctx, embedderBaseURL, embedderModel)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create embedder: %w", err)
-	}
+func NewRetriever(ctx context.Context, db *gorm.DB, embedder *Embedder, kbService *kb.Service) (*Retriever, error) {
 	vectorStore, err := NewVectorStore(db)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create vector store: %w", err)
@@ -85,16 +81,16 @@ func (r *Retriever) Search(ctx context.Context, query string, topK int) ([]Docum
 		return []Document{}, nil
 	}
 
-	// 3. 关键词全文检索（混合检索）- Skip for now due to type mismatch
-	// TODO: fix type compatibility
+	// 3. 关键词全文检索（混合检索）
 	var keywordResults []SearchResult
-	// if r.kbService != nil {
-	// 	results, err := r.kbService.FullTextSearch(ctx, query, topK)
-	// 	if err != nil {
-	// 		hlog.CtxErrorf(ctx, "[RAG] Full-text search failed: %v", err)
-	// 	}
-	// 	keywordResults = results
-	// }
+	if r.kbService != nil {
+		kbResults, err := r.kbService.FullTextSearch(ctx, query, topK)
+		if err != nil {
+			hlog.CtxErrorf(ctx, "[RAG] Full-text search failed: %v", err)
+		} else {
+			keywordResults = r.convertKbResults(kbResults)
+		}
+	}
 
 	// 4. 结果融合和重排序
 	docs := r.mergeResults(vectorResults, keywordResults, topK)
@@ -180,6 +176,7 @@ func (r *Retriever) convertKbResults(kbResults []kb.SearchResult) []SearchResult
 		results[i] = SearchResult{
 			DocumentID: kbResult.DocumentID,
 			Title:      kbResult.Title,
+			Content:    kbResult.Content,
 			Score:      kbResult.Score,
 		}
 	}
@@ -204,4 +201,67 @@ func (r *Retriever) GetRetrieverStats(ctx context.Context) (map[string]interface
 		"vector_search_enabled":   r.vectorStore != nil,
 		"fulltext_search_enabled": true,
 	}, nil
+}
+
+func (r *Retriever) IndexDocument(ctx context.Context, doc *kb.Document) ([]Document, error) {
+	if r.embedder == nil {
+		return nil, fmt.Errorf("embedder not initialized")
+	}
+
+	chunks := chunkText(doc.Content, 500)
+
+	for i, chunk := range chunks {
+		vector, err := r.embedder.Embed(ctx, chunk)
+		if err != nil {
+			hlog.CtxErrorf(ctx, "[RAG] Failed to embed chunk %d: %v", i, err)
+			continue
+		}
+
+		err = r.vectorStore.Store(ctx, doc.ID, chunk, vector, len(chunk)/4, i)
+		if err != nil {
+			hlog.CtxErrorf(ctx, "[RAG] Failed to store chunk %d: %v", i, err)
+			continue
+		}
+
+		if err := r.kbService.IncrementChunkCount(ctx, doc.ID); err != nil {
+			hlog.CtxErrorf(ctx, "[RAG] Failed to increment chunk count: %v", err)
+		}
+	}
+
+	hlog.CtxInfof(ctx, "[RAG] Indexed %d chunks for document %s", len(chunks), doc.ID)
+	return []Document{}, nil
+}
+
+func chunkText(text string, maxTokens int) []string {
+	if len(text) == 0 {
+		return []string{}
+	}
+
+	var chunks []string
+	runes := []rune(text)
+	start := 0
+
+	for start < len(runes) {
+		end := start + maxTokens
+		if end > len(runes) {
+			end = len(runes)
+		}
+
+		if end < len(runes) {
+			for end > start && runes[end-1] != ' ' && runes[end-1] != '。' && runes[end-1] != '.' && runes[end-1] != '\n' {
+				end--
+			}
+			if end == start {
+				end = start + maxTokens
+				if end > len(runes) {
+					end = len(runes)
+				}
+			}
+		}
+
+		chunks = append(chunks, string(runes[start:end]))
+		start = end
+	}
+
+	return chunks
 }

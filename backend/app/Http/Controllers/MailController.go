@@ -360,3 +360,36 @@ func hideCredentials(s string) string {
 	}
 	return s[:2] + strings.Repeat("*", len(s)-4) + s[len(s)-2:]
 }
+
+// Subscribe 订阅邮件
+// @Summary 订阅邮件
+// @Description 订阅邮件通知
+// @Tags Mail
+// @Accept json
+// @Produce json
+// @Param email body SubscribeRequest true "订阅邮箱"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/subscribe [post]
+func (c *MailController) Subscribe(ctx context.Context, hCtx *app.RequestContext) {
+	var req struct {
+		Email string `json:"email" binding:"required,email"`
+	}
+
+	if err := hCtx.BindJSON(&req); err != nil {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "Invalid email address",
+		})
+		return
+	}
+
+	// 实际应用中，这里应该将邮箱保存到数据库
+	// 目前仅模拟成功响应
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "Subscription successful",
+		"data": map[string]interface{}{
+			"email": req.Email,
+		},
+	})
+}

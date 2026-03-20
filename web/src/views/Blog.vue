@@ -45,7 +45,10 @@
             </div>
           </div>
 
-          <div class="posts-grid" v-loading="loading">
+          <div class="posts-grid" :class="{ 'loading': loading }">
+            <div v-if="loading" class="loading-overlay">
+              <div class="spinner"></div>
+            </div>
             <article
               v-for="post in posts"
               :key="post.id"
@@ -200,9 +203,25 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from 'axios'
 import { postService, categoryService, tagService, type Post, type Category, type Tag } from '../api/cms'
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 const router = useRouter()
+
+const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
+  const toast = document.createElement('div')
+  toast.className = `toast toast-${type}`
+  toast.textContent = message
+  toast.style.cssText = `
+    position: fixed; top: 20px; right: 20px; z-index: 9999;
+    padding: 12px 24px; border-radius: 4px; color: white;
+    background: ${type === 'success' ? '#67C23A' : type === 'error' ? '#F56C6C' : '#E6A23C'};
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15); font-size: 14px;
+  `
+  document.body.appendChild(toast)
+  setTimeout(() => toast.remove(), 3000)
+}
 
 const loading = ref(false)
 const posts = ref<Post[]>([])
@@ -214,6 +233,7 @@ const currentPage = ref(1)
 const perPage = 9
 const totalPosts = ref(0)
 const subscribeEmail = ref('')
+const subscribing = ref(false)
 
 const totalPages = computed(() => Math.ceil(totalPosts.value / perPage))
 
@@ -304,9 +324,28 @@ const goToPost = (post: Post) => {
   router.push(`/post/${post.slug || post.id}`)
 }
 
-const subscribe = () => {
-  alert(`感谢订阅！我们会向 ${subscribeEmail.value} 发送最新更新`)
-  subscribeEmail.value = ''
+const subscribe = async () => {
+  if (!subscribeEmail.value) {
+    showToast('请输入邮箱地址', 'warning')
+    return
+  }
+
+  subscribing.value = true
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/subscribe`, {
+      email: subscribeEmail.value
+    })
+
+    if (response.data.success) {
+      showToast('订阅成功！我们会向您的邮箱发送最新更新', 'success')
+      subscribeEmail.value = ''
+    }
+  } catch (error: any) {
+    console.error('Subscribe error:', error)
+    showToast(error.response?.data?.error || '订阅失败，请重试', 'error')
+  } finally {
+    subscribing.value = false
+  }
 }
 
 const formatDate = (date: string | null) => {
@@ -817,5 +856,31 @@ const generateMockTags = (): Tag[] => [
   .search-box input {
     width: 100%;
   }
+}
+
+.posts-grid.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.loading-overlay {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border-color, #e2e8f0);
+  border-top-color: var(--primary-color, #667eea);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 </style>

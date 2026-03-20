@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/clarkzhu2020/aidecms/pkg/css/conversation"
+	"github.com/clarkzhu2020/aidecms/pkg/css/kb"
 	"github.com/clarkzhu2020/aidecms/pkg/css/rag"
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
@@ -19,6 +20,7 @@ type ChatModel interface {
 type CSSEngine struct {
 	chatModel    ChatModel
 	ragRetriever *rag.Retriever
+	kbService    *kb.Service
 	convManager  *conversation.Manager
 	config       *Config
 }
@@ -36,10 +38,11 @@ type Config struct {
 	MaxHistory              int
 }
 
-func NewCSSEngine(chatModel ChatModel, ragRetriever *rag.Retriever, convMgr *conversation.Manager, config *Config) *CSSEngine {
+func NewCSSEngine(chatModel ChatModel, ragRetriever *rag.Retriever, kbService *kb.Service, convMgr *conversation.Manager, config *Config) *CSSEngine {
 	return &CSSEngine{
 		chatModel:    chatModel,
 		ragRetriever: ragRetriever,
+		kbService:    kbService,
 		convManager:  convMgr,
 		config:       config,
 	}
@@ -323,6 +326,66 @@ func (e *CSSEngine) GetEngineStats() map[string]interface{} {
 		"rag_enabled":   e.ragRetriever != nil,
 		"session_count": e.convManager.GetSessionCount(),
 	}
+}
+
+func (e *CSSEngine) CreateDocument(ctx context.Context, doc *kb.Document) error {
+	if e.kbService == nil {
+		return fmt.Errorf("knowledge base service not initialized")
+	}
+	return e.kbService.CreateDocument(ctx, doc)
+}
+
+func (e *CSSEngine) GetDocument(ctx context.Context, id string) (*kb.Document, error) {
+	if e.kbService == nil {
+		return nil, fmt.Errorf("knowledge base service not initialized")
+	}
+	return e.kbService.GetDocumentByID(ctx, id)
+}
+
+func (e *CSSEngine) ListDocuments(ctx context.Context, category, status string, page, pageSize int) ([]kb.Document, int64, error) {
+	if e.kbService == nil {
+		return nil, 0, fmt.Errorf("knowledge base service not initialized")
+	}
+	return e.kbService.GetDocuments(ctx, category, status, page, pageSize)
+}
+
+func (e *CSSEngine) UpdateDocument(ctx context.Context, id string, updates map[string]interface{}) error {
+	if e.kbService == nil {
+		return fmt.Errorf("knowledge base service not initialized")
+	}
+	return e.kbService.UpdateDocument(ctx, id, updates)
+}
+
+func (e *CSSEngine) DeleteDocument(ctx context.Context, id string) error {
+	if e.kbService == nil {
+		return fmt.Errorf("knowledge base service not initialized")
+	}
+	return e.kbService.DeleteDocument(ctx, id)
+}
+
+func (e *CSSEngine) IndexDocument(ctx context.Context, id string) error {
+	if e.kbService == nil {
+		return fmt.Errorf("knowledge base service not initialized")
+	}
+	doc, err := e.kbService.GetDocumentByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if doc == nil {
+		return fmt.Errorf("document not found")
+	}
+
+	if e.ragRetriever == nil {
+		return fmt.Errorf("RAG retriever not initialized")
+	}
+
+	_, err = e.ragRetriever.IndexDocument(ctx, doc)
+	if err != nil {
+		e.kbService.UpdateDocumentStatus(ctx, id, "failed")
+		return err
+	}
+
+	return e.kbService.UpdateDocumentStatus(ctx, id, "indexed")
 }
 
 func containsString(s, substr string) bool {

@@ -2,8 +2,8 @@
 -- Generated based on GORM models
 -- PostgreSQL 15+
 
--- Enable pgvector extension for vector search
-CREATE EXTENSION IF NOT EXISTS vector;
+-- Enable pgvector extension for vector search (optional, skip if not available)
+-- CREATE EXTENSION IF NOT EXISTS vector;
 
 -- Users table
 CREATE TABLE users (
@@ -419,7 +419,7 @@ CREATE TABLE kucoin_balance_snapshots (
 
 -- CSS Sessions table
 CREATE TABLE css_sessions (
-    id BIGSERIAL PRIMARY KEY,
+    id VARCHAR(36) PRIMARY KEY,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     session_id VARCHAR(100) UNIQUE,
@@ -432,7 +432,15 @@ CREATE TABLE css_sessions (
     category VARCHAR(100),
     is_resolved BOOLEAN DEFAULT FALSE,
     rating INTEGER,
-    feedback TEXT
+    feedback TEXT,
+    assigned_to BIGINT,
+    confidence REAL DEFAULT 0.8,
+    message_count INTEGER DEFAULT 0,
+    last_active_at TIMESTAMP,
+    transfer_reason VARCHAR(255),
+    metadata TEXT,
+    channel VARCHAR(50) NOT NULL DEFAULT 'web',
+    channel_id VARCHAR(100)
 );
 CREATE INDEX idx_css_sessions_session_id ON css_sessions(session_id);
 CREATE INDEX idx_css_sessions_user_id ON css_sessions(user_id);
@@ -440,17 +448,18 @@ CREATE INDEX idx_css_sessions_status ON css_sessions(status);
 
 -- CSS Messages table
 CREATE TABLE css_messages (
-    id BIGSERIAL PRIMARY KEY,
+    id VARCHAR(36) PRIMARY KEY,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     session_id VARCHAR(100),
     role VARCHAR(20),
     content TEXT,
-    model VARCHAR(50),
-    tokens INTEGER,
-    confidence DECIMAL(5, 4),
+    tokens INTEGER DEFAULT 0,
+    confidence REAL,
     metadata TEXT,
     is_transfer BOOLEAN DEFAULT FALSE,
-    transfer_reason TEXT
+    transfer_reason VARCHAR(255),
+    document_refs TEXT,
+    duration INTEGER
 );
 CREATE INDEX idx_css_messages_session_id ON css_messages(session_id);
 
@@ -598,3 +607,39 @@ INSERT INTO menus (name, title, url, position, sort, is_active) VALUES
 ('Contact', 'Contact', '/contact', 'header', 4, TRUE),
 ('Privacy Policy', 'Privacy Policy', '/privacy', 'footer', 1, TRUE),
 ('Terms of Service', 'Terms of Service', '/terms', 'footer', 2, TRUE);
+
+-- Insert default posts
+INSERT INTO posts (title, slug, content, excerpt, status, author_id, category_id, view_count, published_at) VALUES
+('欢迎使用 AideCMS', 'welcome-aidecms', 
+'# 欢迎使用 AideCMS
+
+AideCMS 是一个强大的AI辅助内容管理系统，支持文章管理、媒体管理、智能客服等功能。', 
+'欢迎使用 AideCMS，这是一个强大的AI辅助内容管理系统。', 
+'published', 1, 2, 100, CURRENT_TIMESTAMP),
+('Vue 3 完全指南', 'vue3-complete-guide',
+'# Vue 3 完全指南
+
+Vue 3 引入了许多新特性和改进，包括组合式API、Teleport、Suspense等。',
+'深入学习 Vue 3 的新特性和最佳实践。',
+'published', 1, 1, 250, CURRENT_TIMESTAMP),
+('Go 语言并发编程', 'go-concurrency',
+'# Go 语言并发编程
+
+Go 语言以其简洁的并发模型著称，通过goroutine和channel可以轻松实现高并发。',
+'学习 Go 语言的协程和通道。',
+'published', 2, 1, 180, CURRENT_TIMESTAMP)
+ON CONFLICT (slug) DO NOTHING;
+
+-- Insert post tags
+INSERT INTO post_tags (post_id, tag_id) VALUES
+((SELECT id FROM posts WHERE slug = 'vue3-complete-guide'), (SELECT id FROM tags WHERE slug = 'vue')),
+((SELECT id FROM posts WHERE slug = 'vue3-complete-guide'), (SELECT id FROM tags WHERE slug = 'python')),
+((SELECT id FROM posts WHERE slug = 'go-concurrency'), (SELECT id FROM tags WHERE slug = 'go'))
+ON CONFLICT DO NOTHING;
+
+-- Insert default KB documents
+INSERT INTO kb_documents (id, title, category, tags, content, status) VALUES
+('doc-001', '产品介绍', '产品', '产品,介绍', 'AideCMS是一款AI辅助的内容管理系统，支持文章管理、媒体管理、SEO优化等功能。', 'ready'),
+('doc-002', '快速开始指南', '教程', '教程,入门', '要开始使用AideCMS，请先完成注册和登录，然后您可以创建文章、上传媒体文件。', 'ready'),
+('doc-003', '常见问题解答', 'FAQ', 'FAQ,问题', 'Q: 如何重置密码？ A: 在登录页面点击"忘记密码"即可重置。', 'ready')
+ON CONFLICT (id) DO NOTHING;

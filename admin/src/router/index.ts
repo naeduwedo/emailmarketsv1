@@ -62,6 +62,12 @@ const routes: Array<RouteRecordRaw> = [
                 meta: { title: '客服管理', icon: 'Headset' }
             },
             {
+                path: 'knowledgebase',
+                name: 'KnowledgeBase',
+                component: () => import('../views/KnowledgeBase.vue'),
+                meta: { title: '知识库', icon: 'Books' }
+            },
+            {
                 path: 'profile',
                 name: 'Profile',
                 component: () => import('../views/Profile.vue'),

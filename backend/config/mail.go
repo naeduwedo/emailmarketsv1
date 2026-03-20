@@ -16,7 +16,7 @@ var mailEnvCache = make(map[string]string)
 
 func loadMailEnvFile() {
 	mailEnvCache = make(map[string]string)
-	envPath := filepath.Join("config", "mail.env")
+	envPath := filepath.Join("cfg", "mail.env")
 	data, err := os.ReadFile(envPath)
 	if err != nil {
 		return

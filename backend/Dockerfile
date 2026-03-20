@@ -25,6 +25,7 @@ RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/
 # Copy binary and config
 COPY --from=builder /app/main .
 COPY --from=builder /app/config ./config
+COPY --from=builder /app/cfg ./cfg
 COPY --from=builder /app/.env.example ./.env.example
 
 # Create storage directory

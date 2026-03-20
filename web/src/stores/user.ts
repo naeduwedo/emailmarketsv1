@@ -1,5 +1,8 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
+import axios from 'axios'
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 
 export interface User {
     id: string
@@ -14,43 +17,60 @@ export interface User {
 }
 
 export const useUserStore = defineStore('user', () => {
-    // State
     const currentUser = ref<User | null>(null)
     const isLoading = ref(false)
     const isAuthenticated = computed(() => !!currentUser.value)
 
-    // Actions
+    const setAuthToken = (token: string) => {
+        localStorage.setItem('auth_token', token)
+        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+    }
+
+    const getAuthToken = () => {
+        return localStorage.getItem('auth_token')
+    }
+
+    const clearAuthToken = () => {
+        localStorage.removeItem('auth_token')
+        delete axios.defaults.headers.common['Authorization']
+    }
+
     const login = async (email: string, password: string) => {
-        // In a real app, we would send email and password to the backend
-        // For this mock implementation, we'll just verify that both parameters exist
         if (!email || !password) {
             throw new Error('Email and password are required');
         }
 
         isLoading.value = true
         try {
-            // Simulate API call - in a real app, we would send email and password to the backend
-            await new Promise(resolve => setTimeout(resolve, 1000))
+            const response = await axios.post(`${API_BASE_URL}/login`, {
+                username_or_email: email,
+                password: password
+            })
 
-            // Mock user data - in a real app, this would come from the API
-            currentUser.value = {
-                id: '1',
-                firstName: 'Clark',
-                lastName: 'Zhu',
-                displayName: 'Clark Zhu',
-                email,
-                avatar: '',
-                bio: '热爱编程和开源技术，专注于构建高质量的应用程序。',
-                website: 'https://example.com',
-                joinDate: new Date('2023-01-15')
+            if (response.data.token) {
+                setAuthToken(response.data.token)
+            }
+
+            if (response.data.user) {
+                currentUser.value = {
+                    id: response.data.user.id?.toString() || '',
+                    firstName: response.data.user.first_name || '',
+                    lastName: response.data.user.last_name || '',
+                    displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
+                    email: response.data.user.email || email,
+                    avatar: response.data.user.avatar || '',
+                    bio: '',
+                    website: '',
+                    joinDate: new Date(response.data.user.created_at || Date.now())
+                }
             }
 
             return { success: true }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Login error:', error)
             return {
                 success: false,
-                error: '登录失败，请检查您的凭据'
+                error: error.response?.data?.error || '登录失败，请检查您的凭据'
             }
         } finally {
             isLoading.value = false
@@ -66,28 +86,38 @@ export const useUserStore = defineStore('user', () => {
     }) => {
         isLoading.value = true
         try {
-            // Simulate API call - in a real app, we would send the password to the backend
-            await new Promise(resolve => setTimeout(resolve, 1000))
-
-            // Mock user data - in a real app, this would come from the API
-            currentUser.value = {
-                id: '1',
-                firstName: userData.firstName,
-                lastName: userData.lastName,
-                displayName: `${userData.firstName} ${userData.lastName}`,
+            const response = await axios.post(`${API_BASE_URL}/register`, {
+                username: userData.username,
                 email: userData.email,
-                avatar: '',
-                bio: '',
-                website: '',
-                joinDate: new Date()
+                password: userData.password,
+                first_name: userData.firstName,
+                last_name: userData.lastName
+            })
+
+            if (response.data.token) {
+                setAuthToken(response.data.token)
+            }
+
+            if (response.data.user) {
+                currentUser.value = {
+                    id: response.data.user.id?.toString() || '',
+                    firstName: response.data.user.first_name || '',
+                    lastName: response.data.user.last_name || '',
+                    displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
+                    email: response.data.user.email || userData.email,
+                    avatar: response.data.user.avatar || '',
+                    bio: '',
+                    website: '',
+                    joinDate: new Date(response.data.user.created_at || Date.now())
+                }
             }
 
             return { success: true }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Registration error:', error)
             return {
                 success: false,
-                error: '注册失败，请重试'
+                error: error.response?.data?.error || '注册失败，请重试'
             }
         } finally {
             isLoading.value = false
@@ -96,6 +126,39 @@ export const useUserStore = defineStore('user', () => {
 
     const logout = () => {
         currentUser.value = null
+        clearAuthToken()
+    }
+
+    const fetchCurrentUser = async () => {
+        const token = getAuthToken()
+        if (!token) return null
+
+        isLoading.value = true
+        try {
+            axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+            const response = await axios.get(`${API_BASE_URL}/user/profile`)
+
+            if (response.data.user) {
+                currentUser.value = {
+                    id: response.data.user.id?.toString() || '',
+                    firstName: response.data.user.first_name || '',
+                    lastName: response.data.user.last_name || '',
+                    displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
+                    email: response.data.user.email || '',
+                    avatar: response.data.user.avatar || '',
+                    bio: '',
+                    website: '',
+                    joinDate: new Date(response.data.user.created_at || Date.now())
+                }
+                return currentUser.value
+            }
+        } catch (error) {
+            console.error('Fetch current user error:', error)
+            logout()
+        } finally {
+            isLoading.value = false
+        }
+        return null
     }
 
     const updateUser = async (userData: Partial<User>) => {
@@ -103,17 +166,39 @@ export const useUserStore = defineStore('user', () => {
 
         isLoading.value = true
         try {
-            // Simulate API call
-            await new Promise(resolve => setTimeout(resolve, 500))
+            const token = getAuthToken()
+            if (!token) {
+                return { success: false, error: 'Not authenticated' }
+            }
 
-            Object.assign(currentUser.value, userData)
+            const response = await axios.put(
+                `${API_BASE_URL}/user/profile`,
+                {
+                    first_name: userData.firstName,
+                    last_name: userData.lastName,
+                    avatar: userData.avatar
+                },
+                {
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            )
+
+            if (response.data.user) {
+                currentUser.value = {
+                    ...currentUser.value,
+                    firstName: response.data.user.first_name || currentUser.value.firstName,
+                    lastName: response.data.user.last_name || currentUser.value.lastName,
+                    displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || currentUser.value.displayName,
+                    avatar: response.data.user.avatar || currentUser.value.avatar
+                }
+            }
 
             return { success: true }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Update user error:', error)
             return {
                 success: false,
-                error: '更新失败，请重试'
+                error: error.response?.data?.error || '更新失败，请重试'
             }
         } finally {
             isLoading.value = false
@@ -121,15 +206,14 @@ export const useUserStore = defineStore('user', () => {
     }
 
     return {
-        // State
         currentUser,
         isLoading,
         isAuthenticated,
-
-        // Actions
         login,
         register,
         logout,
-        updateUser
+        updateUser,
+        fetchCurrentUser,
+        getAuthToken
     }
 })
