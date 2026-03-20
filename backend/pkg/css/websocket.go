@@ -3,14 +3,53 @@ package css
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
-	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/clarkzhu2020/aidecms/config"
+	"github.com/clarkzhu2020/aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
+
+// ParseJWTToken 解析JWT令牌并获取用户信息
+func ParseJWTToken(tokenString string) (uint, *models.User, error) {
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		return []byte(config.JWT.SecretKey), nil
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	if !token.Valid {
+		return 0, nil, errors.New("invalid token")
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return 0, nil, errors.New("invalid claims")
+	}
+
+	userID, ok := claims["user_id"].(float64)
+	if !ok {
+		return 0, nil, errors.New("invalid user_id")
+	}
+
+	db := database.GetDB()
+	var user models.User
+	if err := db.First(&user, uint(userID)).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, nil, errors.New("user not found")
+		}
+		return 0, nil, err
+	}
+
+	return uint(userID), &user, nil
+}
 
 // WebSocketMessage WebSocket消息
 type WebSocketMessage struct {
@@ -23,6 +62,9 @@ type WebSocketMessage struct {
 // WSClient WebSocket客户端
 type WSClient struct {
 	ID         string
+	UserID     uint
+	Username   string
+	Avatar     string
 	SessionID  string
 	Channel    string
 	Send       chan WebSocketMessage
@@ -73,7 +115,7 @@ func (m *WSManager) Start(ctx context.Context) {
 }
 
 // Register 注册新客户端
-func (m *WSManager) Register(ctx context.Context, c *app.RequestContext, conn *websocket.Conn, sessionID, channel string) (*WSClient, error) {
+func (m *WSManager) Register(ctx context.Context, authHeader string, conn *websocket.Conn, sessionID, channel string) (*WSClient, error) {
 	clientID := uuid.New().String()
 
 	client := &WSClient{
@@ -83,6 +125,17 @@ func (m *WSManager) Register(ctx context.Context, c *app.RequestContext, conn *w
 		Send:       make(chan WebSocketMessage, 256),
 		Engine:     m.Engine,
 		Connection: conn,
+	}
+
+	// 尝试解析JWT获取用户信息
+	if authHeader != "" && len(authHeader) > 7 && authHeader[:7] == "Bearer " {
+		tokenString := authHeader[7:]
+		userID, user, err := ParseJWTToken(tokenString)
+		if err == nil && user != nil {
+			client.UserID = userID
+			client.Username = user.Username
+			client.Avatar = user.Avatar
+		}
 	}
 
 	// 发送到注册通道

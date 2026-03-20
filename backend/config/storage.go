@@ -45,15 +45,30 @@ func GetStorage() (upload.Storage, error) {
 func getLocalStorage() (upload.Storage, error) {
 	basePath := os.Getenv("LOCAL_STORAGE_PATH")
 	if basePath == "" {
-		basePath = "./storage/uploads" // 默认路径
+		basePath = "./public" // 默认路径
 	}
 
 	baseURL := os.Getenv("LOCAL_STORAGE_URL")
 	if baseURL == "" {
-		baseURL = "/uploads" // 默认URL前缀
+		baseURL = "/public" // 默认URL前缀
 	}
 
-	return upload.NewLocalStorage(basePath, baseURL), nil
+	storage := upload.NewLocalStorage(basePath, baseURL)
+
+	// 确保目录存在
+	if err := storage.EnsureDir(""); err != nil {
+		return nil, fmt.Errorf("failed to create storage directory: %w", err)
+	}
+
+	// 确保子目录存在
+	subDirs := []string{"rag", "media", "avatars", "attachments"}
+	for _, dir := range subDirs {
+		if err := storage.EnsureDir(dir); err != nil {
+			return nil, fmt.Errorf("failed to create subdirectory %s: %w", dir, err)
+		}
+	}
+
+	return storage, nil
 }
 
 // getOSSStorage 获取阿里云OSS存储实例
@@ -92,4 +107,52 @@ func getS3Storage() (upload.Storage, error) {
 	}
 
 	return upload.NewS3Storage(config)
+}
+
+// GetPublicStorage 获取公共文件存储实例（用于RAG等公开访问的文件）
+func GetPublicStorage() (upload.Storage, error) {
+	basePath := os.Getenv("PUBLIC_STORAGE_PATH")
+	if basePath == "" {
+		basePath = "./public" // 默认路径
+	}
+
+	baseURL := os.Getenv("PUBLIC_STORAGE_URL")
+	if baseURL == "" {
+		baseURL = "/public" // 默认URL前缀
+	}
+
+	storage := upload.NewLocalStorage(basePath, baseURL)
+
+	// 确保目录存在并设置权限
+	if err := storage.EnsureDir(""); err != nil {
+		return nil, fmt.Errorf("failed to create public storage directory: %w", err)
+	}
+
+	// 创建子目录
+	subDirs := []string{"rag", "media", "avatars", "attachments"}
+	for _, dir := range subDirs {
+		if err := storage.EnsureDir(dir); err != nil {
+			return nil, fmt.Errorf("failed to create public subdirectory %s: %w", dir, err)
+		}
+	}
+
+	return storage, nil
+}
+
+// GetUploadPath 获取上传路径配置（兼容旧接口）
+func GetUploadPath() string {
+	path := os.Getenv("PUBLIC_STORAGE_PATH")
+	if path == "" {
+		return "./public"
+	}
+	return path
+}
+
+// GetUploadURL 获取上传URL前缀（兼容旧接口）
+func GetUploadURL() string {
+	url := os.Getenv("PUBLIC_STORAGE_URL")
+	if url == "" {
+		return "/public"
+	}
+	return url
 }

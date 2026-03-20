@@ -16,7 +16,7 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     first_name VARCHAR(100),
     last_name VARCHAR(100),
-    avatar VARCHAR(255),
+    avatar TEXT,
     last_login TIMESTAMP,
     status VARCHAR(20) DEFAULT 'active'
 );
@@ -677,7 +677,7 @@ CREATE TABLE cs_agents (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL UNIQUE,
     nickname VARCHAR(100),
-    avatar VARCHAR(500),
+    avatar TEXT,
     status VARCHAR(20) DEFAULT 'offline',
     max_concurrent INTEGER DEFAULT 5,
     current_sessions INTEGER DEFAULT 0,

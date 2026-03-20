@@ -46,8 +46,11 @@
         >
           <!-- 用户消息 -->
           <div v-if="msg.role === 'user'" class="message-content user">
-            <div class="message-text">{{ msg.content }}</div>
-            <div class="message-time">{{ formatTime(msg.timestamp) }}</div>
+            <img v-if="msg.avatar" :src="msg.avatar" class="message-avatar" alt="User" />
+            <div class="message-bubble">
+              <div class="message-text">{{ msg.content }}</div>
+              <div class="message-time">{{ formatTime(msg.timestamp) }}</div>
+            </div>
           </div>
 
           <!-- AI/客服消息 -->
@@ -102,6 +105,7 @@
 
               <div class="message-time">{{ formatTime(msg.timestamp) }}</div>
             </div>
+            <img :src="botAvatar" class="message-avatar" alt="AI" />
           </div>
 
           <!-- 正在输入提示 -->
@@ -169,6 +173,9 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 
 // 定义事件
 const emit = defineEmits(['close'])
@@ -182,6 +189,7 @@ interface Message {
   sources?: Source[]
   actions?: string[]
   transferTo?: string
+  avatar?: string
 }
 
 interface Source {
@@ -207,6 +215,7 @@ const showHistory = ref(false)
 const historySessions = ref<HistorySession[]>([])
 const sessionId = ref(generateSessionId())
 const isMinimized = ref(false)
+const botAvatar = 'https://api.dicebear.com/7.x/bottts/svg?seed=ai-assistant'
 
 // WebSocket连接
 let ws: WebSocket | null = null
@@ -319,12 +328,14 @@ function sendMessage() {
   if (!inputMessage.value.trim()) return
 
   const question = inputMessage.value.trim()
+  const userAvatar = userStore.currentUser?.avatar || ''
 
   // 添加用户消息
   addMessage({
     role: 'user',
     content: question,
-    timestamp: Date.now()
+    timestamp: Date.now(),
+    avatar: userAvatar
   })
 
   // 清空输入
@@ -337,7 +348,8 @@ function sendMessage() {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({
       type: 'message',
-      content: question
+      content: question,
+      avatar: userAvatar
     }))
   } else {
     // WebSocket未连接,使用HTTP API
@@ -560,6 +572,7 @@ onUnmounted(() => {
   flex-direction: column;
   z-index: 1000;
   transition: all 0.3s ease;
+  overflow: hidden;
 }
 
 .customer-service-chat.minimized {
@@ -574,6 +587,7 @@ onUnmounted(() => {
   flex-direction: column;
   height: 100%;
   max-height: 100%;
+  overflow: hidden;
 }
 
 
@@ -665,33 +679,76 @@ onUnmounted(() => {
 
 .message {
   display: flex;
+  margin-bottom: 16px;
 }
 
 .message.user {
-  justify-content: flex-end;
-}
-
-.message.assistant {
   justify-content: flex-start;
 }
 
-.message-content {
-  max-width: 80%;
-  display: flex;
-  flex-direction: column;
+.message.assistant {
+  justify-content: flex-end;
 }
 
-.message-content.user .message-text {
+.message-content {
+  max-width: 75%;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-bubble {
+  max-width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.message-text {
+  font-size: 14px;
+  line-height: 1.5;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.message-content.user {
+  justify-content: flex-start;
+}
+
+.message-content.assistant {
+  justify-content: flex-end;
+}
+
+.message-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.message-content.user .message-avatar {
+  margin-right: 10px;
+}
+
+.message-content.assistant .message-avatar {
+  margin-left: 10px;
+}
+
+.message-content.user .message-bubble {
   background: #667eea;
   color: white;
   padding: 10px 14px;
-  border-radius: 12px 12px 0 12px;
+  border-radius: 12px 12px 12px 0;
 }
 
 .message-content.assistant .message-bubble {
   background: #f5f5f5;
+  color: #333;
   padding: 12px;
-  border-radius: 12px 12px 12px 0;
+  border-radius: 12px 12px 0 12px;
 }
 
 .message-text {
@@ -764,6 +821,8 @@ onUnmounted(() => {
   background: white;
   border-radius: 6px;
   border-left: 3px solid #1890ff;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .sources-title {
@@ -793,6 +852,8 @@ onUnmounted(() => {
 /* 建议操作 */
 .suggested-actions {
   margin-top: 12px;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .actions-title {
@@ -813,6 +874,10 @@ onUnmounted(() => {
   font-size: 12px;
   cursor: pointer;
   transition: background 0.2s;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .action-btn:hover {
@@ -922,15 +987,18 @@ onUnmounted(() => {
   left: 0;
   width: 100%;
   height: 100%;
-  background: white;
+  background: #fafafa;
   border-radius: 12px;
   display: flex;
   flex-direction: column;
+  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
+  z-index: 10;
 }
 
 .history-header {
   padding: 16px;
-  background: #f5f5f5;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -941,30 +1009,41 @@ onUnmounted(() => {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+  color: white;
+}
+
+.history-header .icon-btn {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .history-list {
   flex: 1;
   overflow-y: auto;
-  padding: 8px;
+  padding: 12px;
+  background: #fafafa;
 }
 
 .history-item {
-  padding: 12px;
+  padding: 14px;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.2s;
-  margin-bottom: 4px;
+  transition: all 0.2s;
+  margin-bottom: 8px;
+  background: white;
+  border: 1px solid #e8e8e8;
 }
 
 .history-item:hover {
-  background: #f5f5f5;
+  background: #f0f4ff;
+  border-color: #667eea;
+  transform: translateX(4px);
 }
 
 .history-time {
   font-size: 12px;
-  color: #999;
-  margin-bottom: 4px;
+  color: #667eea;
+  font-weight: 500;
+  margin-bottom: 6px;
 }
 
 .history-preview {

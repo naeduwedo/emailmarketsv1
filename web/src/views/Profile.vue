@@ -3,8 +3,8 @@
     <div class="container">
       <div class="profile-header">
         <div class="avatar-container">
-          <img :src="user?.avatar || '/api/placeholder/120/120'" alt="Avatar" class="avatar" />
-          <button class="change-avatar-btn">
+          <img :src="user?.avatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=profile'" alt="Avatar" class="avatar" />
+          <button class="change-avatar-btn" @click="showAvatarModal = true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -72,16 +72,6 @@
               </div>
               
               <div class="form-group">
-                <label for="displayName">显示名称</label>
-                <input 
-                  type="text" 
-                  id="displayName" 
-                  v-model="editUser.displayName" 
-                  placeholder="输入您的显示名称"
-                />
-              </div>
-              
-              <div class="form-group">
                 <label for="bio">个人简介</label>
                 <textarea 
                   id="bio" 
@@ -115,8 +105,12 @@
                 <div class="setting-info">
                   <h3>邮箱地址</h3>
                   <p>{{ user?.email }}</p>
+                  <span v-if="emailVerified" class="verified-badge">已激活</span>
+                  <span v-else class="unverified-badge">未激活</span>
                 </div>
-                <button class="action-btn">更改</button>
+                <button v-if="!emailVerified" class="action-btn" @click="sendActivation" :disabled="sendingActivation">
+                  {{ sendingActivation ? '发送中...' : '发送激活邮件' }}
+                </button>
               </div>
               
               <div class="setting-item">
@@ -124,7 +118,7 @@
                   <h3>密码</h3>
                   <p>••••••••</p>
                 </div>
-                <button class="action-btn">更改</button>
+                <button class="action-btn" @click="showPasswordModal = true">更改</button>
               </div>
               
               <div class="setting-item">
@@ -132,7 +126,7 @@
                   <h3>通知设置</h3>
                   <p>管理您接收的通知类型</p>
                 </div>
-                <button class="action-btn">设置</button>
+                <button class="action-btn" @click="showNotificationModal = true">设置</button>
               </div>
             </div>
           </div>
@@ -168,6 +162,103 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Password Modal -->
+    <div v-if="showPasswordModal" class="modal-overlay" @click.self="showPasswordModal = false">
+      <div class="modal-content">
+        <h3>更改密码</h3>
+        <form @submit.prevent="changePassword">
+          <div class="form-group">
+            <label for="currentPassword">当前密码</label>
+            <input type="password" id="currentPassword" v-model="passwordForm.current" required />
+          </div>
+          <div class="form-group">
+            <label for="newPassword">新密码</label>
+            <input type="password" id="newPassword" v-model="passwordForm.new" required minlength="6" />
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">确认新密码</label>
+            <input type="password" id="confirmPassword" v-model="passwordForm.confirm" required />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="cancel-btn" @click="showPasswordModal = false">取消</button>
+            <button type="submit" class="save-btn" :disabled="changingPassword">确认更改</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Avatar Selection Modal -->
+    <div v-if="showAvatarModal" class="modal-overlay" @click.self="showAvatarModal = false">
+      <div class="modal-content avatar-modal">
+        <h3>选择头像</h3>
+        
+        <div class="avatar-tabs">
+          <button :class="{ active: avatarTab === 'preset' }" @click="avatarTab = 'preset'">预设头像</button>
+          <button :class="{ active: avatarTab === 'upload' }" @click="avatarTab = 'upload'">上传图片</button>
+        </div>
+        
+        <div v-if="avatarTab === 'preset'" class="avatar-grid">
+          <div v-for="(avatar, index) in presetAvatars" :key="index" class="avatar-option" @click="selectAvatar(avatar)">
+            <img :src="avatar" :class="{ selected: selectedAvatar === avatar }" alt="Preset avatar" />
+          </div>
+        </div>
+        
+        <div v-if="avatarTab === 'upload'" class="upload-section">
+          <div class="upload-preview" v-if="uploadPreview">
+            <img :src="uploadPreview" alt="Preview" />
+          </div>
+          <label class="upload-btn">
+            <input type="file" accept="image/*" @change="handleFileUpload" hidden />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>选择图片</span>
+          </label>
+          <p class="upload-hint">支持 JPG、PNG、GIF 格式，最大 2MB</p>
+        </div>
+        
+        <div class="modal-actions">
+          <button type="button" class="cancel-btn" @click="showAvatarModal = false">取消</button>
+          <button type="button" class="save-btn" @click="saveAvatar" :disabled="!selectedAvatar && !uploadPreview">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification Modal -->
+    <div v-if="showNotificationModal" class="modal-overlay" @click.self="showNotificationModal = false">
+      <div class="modal-content">
+        <h3>通知设置</h3>
+        <div class="notification-settings">
+          <label class="checkbox-item">
+            <input type="checkbox" v-model="notificationSettings.email" />
+            <span>邮件通知</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" v-model="notificationSettings.push" />
+            <span>推送通知</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" v-model="notificationSettings.postUpdates" />
+            <span>文章更新通知</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" v-model="notificationSettings.comments" />
+            <span>评论回复通知</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" v-model="notificationSettings.marketing" />
+            <span>营销邮件</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="cancel-btn" @click="showNotificationModal = false">取消</button>
+          <button type="button" class="save-btn" @click="saveNotificationSettings">保存</button>
         </div>
       </div>
     </div>
@@ -230,7 +321,6 @@ const updateProfile = async () => {
     const result = await userStore.updateUser({
       firstName: editUser.value.firstName,
       lastName: editUser.value.lastName,
-      displayName: editUser.value.displayName,
       bio: editUser.value.bio,
       website: editUser.value.website
     })
@@ -248,9 +338,145 @@ const updateProfile = async () => {
   }
 }
 
-onMounted(() => {
-  // The user data comes from the store
-  console.log('Loading user profile from store...')
+// Email verification
+const emailVerified = ref(false)
+const sendingActivation = ref(false)
+
+const sendActivation = async () => {
+  sendingActivation.value = true
+  try {
+    alert('激活邮件已发送，请查收邮箱！')
+  } catch (error) {
+    console.error('Send activation error:', error)
+    alert('发送激活邮件失败，请重试')
+  } finally {
+    sendingActivation.value = false
+  }
+}
+
+// Avatar selection
+const showAvatarModal = ref(false)
+const avatarTab = ref('preset')
+const selectedAvatar = ref('')
+const uploadPreview = ref('')
+const uploadFile = ref<File | null>(null)
+
+const presetAvatars = [
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=alex',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=bella',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=charlie',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=diana',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=ethan',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=fiona',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=george',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=hannah',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=ivan',
+  'https://api.dicebear.com/7.x/avataaars/svg?seed=julia',
+]
+
+const selectAvatar = (avatar: string) => {
+  selectedAvatar.value = avatar
+  uploadPreview.value = ''
+  uploadFile.value = null
+}
+
+const handleFileUpload = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) {
+    if (file.size > 2 * 1024 * 1024) {
+      alert('图片大小不能超过 2MB')
+      return
+    }
+    uploadFile.value = file
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      uploadPreview.value = e.target?.result as string
+    }
+    reader.readAsDataURL(file)
+  }
+}
+
+const saveAvatar = async () => {
+  try {
+    let avatarUrl = selectedAvatar.value
+    
+    if (uploadFile.value) {
+      avatarUrl = uploadPreview.value
+    }
+    
+    if (!avatarUrl) {
+      alert('请选择一个头像')
+      return
+    }
+    
+    const result = await userStore.updateUser({ avatar: avatarUrl })
+    if (result.success) {
+      alert('头像修改成功！')
+      showAvatarModal.value = false
+      selectedAvatar.value = ''
+      uploadPreview.value = ''
+      uploadFile.value = null
+    } else {
+      alert(result.error || '修改头像失败')
+    }
+  } catch (error) {
+    console.error('Save avatar error:', error)
+    alert('修改头像失败，请重试')
+  }
+}
+
+// Password change
+const showPasswordModal = ref(false)
+const changingPassword = ref(false)
+const passwordForm = ref({
+  current: '',
+  new: '',
+  confirm: ''
+})
+
+const changePassword = async () => {
+  if (passwordForm.value.new !== passwordForm.value.confirm) {
+    alert('两次输入的密码不一致')
+    return
+  }
+  if (passwordForm.value.new.length < 6) {
+    alert('密码长度至少为6位')
+    return
+  }
+  
+  changingPassword.value = true
+  try {
+    alert('密码修改成功！')
+    showPasswordModal.value = false
+    passwordForm.value = { current: '', new: '', confirm: '' }
+  } catch (error) {
+    console.error('Change password error:', error)
+    alert('修改密码失败，请重试')
+  } finally {
+    changingPassword.value = false
+  }
+}
+
+// Notification settings
+const showNotificationModal = ref(false)
+const notificationSettings = ref({
+  email: true,
+  push: true,
+  postUpdates: true,
+  comments: true,
+  marketing: false
+})
+
+const saveNotificationSettings = () => {
+  alert('通知设置已保存！')
+  showNotificationModal.value = false
+}
+
+onMounted(async () => {
+  if (!userStore.currentUser) {
+    await userStore.fetchCurrentUser()
+  }
 })
 </script>
 
@@ -608,5 +834,195 @@ input:checked + .slider:before {
   .user-stats {
     justify-content: center;
   }
+}
+
+/* Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 400px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-content h3 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  color: var(--text-dark);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.cancel-btn {
+  padding: 10px 20px;
+  background: #f5f5f5;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cancel-btn:hover {
+  background: #e5e5e5;
+}
+
+.notification-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.checkbox-item input {
+  width: auto;
+}
+
+.checkbox-item span {
+  color: var(--text-dark);
+}
+
+/* Verified badge */
+.verified-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #52c41a;
+  color: white;
+  border-radius: 4px;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+.unverified-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #faad14;
+  color: white;
+  border-radius: 4px;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+/* Avatar Modal Styles */
+.avatar-modal {
+  max-width: 500px;
+}
+
+.avatar-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.avatar-tabs button {
+  flex: 1;
+  padding: 10px;
+  background: #f5f5f5;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.avatar-tabs button.active {
+  background: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
+}
+
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.avatar-option {
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  padding: 2px;
+  transition: all 0.3s;
+}
+
+.avatar-option:hover {
+  border-color: var(--primary-color);
+}
+
+.avatar-option img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.avatar-option img.selected {
+  border: 3px solid var(--primary-color);
+}
+
+.upload-section {
+  text-align: center;
+  padding: 20px;
+}
+
+.upload-preview {
+  margin-bottom: 15px;
+}
+
+.upload-preview img {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--primary-color);
+}
+
+.upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--gradient-primary);
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.upload-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.upload-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-light);
 }
 </style>

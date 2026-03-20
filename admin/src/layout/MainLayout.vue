@@ -55,7 +55,12 @@
             <el-icon><ChatDotRound /></el-icon>
             <template #title>评论管理</template>
           </el-menu-item>
-          
+
+          <el-menu-item index="/knowledgebase" class="menu-item">
+            <el-icon><DocumentCopy /></el-icon>
+            <template #title>知识库管理</template>
+          </el-menu-item>
+
           <el-menu-item index="/customerservice" class="menu-item">
             <el-icon><Headset /></el-icon>
             <template #title>客服管理</template>
@@ -153,7 +158,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset, User, Document, Collection, Picture, Menu, ChatDotRound } from '@element-plus/icons-vue'
+import { Bell, HomeFilled, ArrowDown, Setting, SwitchButton, Fold, Expand, Headset, User, Document, Collection, Picture, Menu, ChatDotRound, DocumentCopy } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import AIChat from '../components/ai/AIChat.vue'
 

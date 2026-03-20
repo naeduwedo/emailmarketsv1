@@ -42,7 +42,7 @@ export const useUserStore = defineStore('user', () => {
 
         isLoading.value = true
         try {
-            const response = await axios.post(`${API_BASE_URL}/login`, {
+            const response = await axios.post(`${API_BASE_URL}/api/login`, {
                 username_or_email: email,
                 password: password
             })
@@ -58,7 +58,7 @@ export const useUserStore = defineStore('user', () => {
                     lastName: response.data.user.last_name || '',
                     displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
                     email: response.data.user.email || email,
-                    avatar: response.data.user.avatar || '',
+                    avatar: response.data.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.data.user.username || email}`,
                     bio: '',
                     website: '',
                     joinDate: new Date(response.data.user.created_at || Date.now())
@@ -86,7 +86,7 @@ export const useUserStore = defineStore('user', () => {
     }) => {
         isLoading.value = true
         try {
-            const response = await axios.post(`${API_BASE_URL}/register`, {
+            const response = await axios.post(`${API_BASE_URL}/api/register`, {
                 username: userData.username,
                 email: userData.email,
                 password: userData.password,
@@ -105,7 +105,7 @@ export const useUserStore = defineStore('user', () => {
                     lastName: response.data.user.last_name || '',
                     displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
                     email: response.data.user.email || userData.email,
-                    avatar: response.data.user.avatar || '',
+                    avatar: response.data.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${userData.username || userData.email}`,
                     bio: '',
                     website: '',
                     joinDate: new Date(response.data.user.created_at || Date.now())
@@ -136,7 +136,7 @@ export const useUserStore = defineStore('user', () => {
         isLoading.value = true
         try {
             axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-            const response = await axios.get(`${API_BASE_URL}/user/profile`)
+            const response = await axios.get(`${API_BASE_URL}/api/user/profile`)
 
             if (response.data.user) {
                 currentUser.value = {
@@ -145,7 +145,7 @@ export const useUserStore = defineStore('user', () => {
                     lastName: response.data.user.last_name || '',
                     displayName: `${response.data.user.first_name || ''} ${response.data.user.last_name || ''}`.trim() || response.data.user.username || '',
                     email: response.data.user.email || '',
-                    avatar: response.data.user.avatar || '',
+                    avatar: response.data.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.data.user.username || response.data.user.email}`,
                     bio: '',
                     website: '',
                     joinDate: new Date(response.data.user.created_at || Date.now())
@@ -172,7 +172,7 @@ export const useUserStore = defineStore('user', () => {
             }
 
             const response = await axios.put(
-                `${API_BASE_URL}/user/profile`,
+                `${API_BASE_URL}/api/user/profile`,
                 {
                     first_name: userData.firstName,
                     last_name: userData.lastName,

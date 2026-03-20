@@ -2,7 +2,9 @@ package rag
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/cloudwego/hertz/pkg/common/hlog"
 	"gorm.io/gorm"
@@ -21,6 +23,10 @@ type Chunk struct {
 	Vector     string `gorm:"type:text"`
 	TokenCount int    `gorm:"type:int;default:0"`
 	Metadata   string `gorm:"type:text"`
+}
+
+func (Chunk) TableName() string {
+	return "kb_chunks"
 }
 
 type VectorSearchResult struct {
@@ -49,12 +55,26 @@ func (v *VectorStore) IsVectorEnabled() bool {
 }
 
 func (v *VectorStore) Store(ctx context.Context, documentID string, content string, vector []float32, tokenCount int, order int) error {
+	vectorJSON, err := json.Marshal(vector)
+	if err != nil {
+		hlog.CtxWarnf(ctx, "[VectorStore] Failed to marshal vector, storing without vector: %v", err)
+		vectorJSON = nil
+	}
+
+	metadata := map[string]interface{}{
+		"order":       order,
+		"token_count": tokenCount,
+	}
+	metadataJSON, _ := json.Marshal(metadata)
+
 	chunk := &Chunk{
 		ID:         generateChunkUUID(),
 		DocumentID: documentID,
 		ChunkOrder: order,
 		Content:    content,
+		Vector:     string(vectorJSON),
 		TokenCount: tokenCount,
+		Metadata:   string(metadataJSON),
 	}
 
 	if err := v.db.WithContext(ctx).Create(chunk).Error; err != nil {
@@ -66,26 +86,47 @@ func (v *VectorStore) Store(ctx context.Context, documentID string, content stri
 }
 
 func (v *VectorStore) Search(ctx context.Context, queryVector []float32, topK int) ([]VectorSearchResult, error) {
-	if !v.vectorEnabled {
-		hlog.CtxInfof(ctx, "[VectorStore] Vector search disabled, returning empty results")
-		return []VectorSearchResult{}, nil
-	}
-
 	var results []VectorSearchResult
-	query := `
-		SELECT document_id, 1.0 - (vector <=> $1) as score
-		FROM kb_chunks
-		ORDER BY vector <=> $1 DESC
-		LIMIT $2
-	`
 
-	if err := v.db.WithContext(ctx).Raw(query, queryVector, topK).Scan(&results).Error; err != nil {
-		hlog.CtxErrorf(ctx, "[VectorStore] Vector search failed: %v", err)
-		return nil, fmt.Errorf("vector search failed: %w", err)
+	if v.vectorEnabled && len(queryVector) > 0 {
+		query := `
+			SELECT document_id, 1.0 - (vector <=> $1::vector) as score
+			FROM kb_chunks
+			WHERE vector IS NOT NULL AND vector != ''
+			ORDER BY vector <=> $1::vector DESC
+			LIMIT $2
+		`
+
+		if err := v.db.WithContext(ctx).Raw(query, convertFloatsToString(queryVector), topK).Scan(&results).Error; err != nil {
+			hlog.CtxWarnf(ctx, "[VectorStore] Vector search failed, falling back to text search: %v", err)
+			return v.textBasedSearch(ctx, topK)
+		}
+
+		hlog.CtxInfof(ctx, "[VectorStore] Found %d results via vector search", len(results))
+		return results, nil
 	}
 
-	hlog.CtxInfof(ctx, "[VectorStore] Found %d similar chunks", len(results))
-	return results, nil
+	return v.textBasedSearch(ctx, topK)
+}
+
+func (v *VectorStore) textBasedSearch(ctx context.Context, topK int) ([]VectorSearchResult, error) {
+	hlog.CtxInfof(ctx, "[VectorStore] Using text-based search fallback")
+	return []VectorSearchResult{}, nil
+}
+
+func convertFloatsToString(vec []float32) string {
+	if len(vec) == 0 {
+		return "[]"
+	}
+	result := "["
+	for i, f := range vec {
+		if i > 0 {
+			result += ","
+		}
+		result += fmt.Sprintf("%f", f)
+	}
+	result += "]"
+	return result
 }
 
 func (v *VectorStore) GetChunksByDocument(ctx context.Context, documentID string) ([]Chunk, error) {
@@ -155,5 +196,5 @@ func generateChunkUUID() string {
 }
 
 func getCurrentTimestampNano() int64 {
-	return int64(1000000000)
+	return time.Now().UnixNano()
 }

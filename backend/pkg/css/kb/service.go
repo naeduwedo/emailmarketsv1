@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/cloudwego/hertz/pkg/common/hlog"
 	"gorm.io/gorm"
@@ -32,6 +33,10 @@ type Document struct {
 	UpdatedAt  string `gorm:"type:datetime;autoUpdateTime"`
 }
 
+func (Document) TableName() string {
+	return "kb_documents"
+}
+
 // SearchResult 搜索结果
 type SearchResult struct {
 	DocumentID string
@@ -42,6 +47,11 @@ type SearchResult struct {
 
 // NewService 创建知识库服务
 func NewService(db *gorm.DB) *Service {
+	// 自动迁移表（如果表不存在或结构变化）
+	if err := db.AutoMigrate(&Document{}); err != nil {
+		hlog.Errorf("[KB] Failed to migrate documents table: %v", err)
+	}
+
 	return &Service{db: db}
 }
 
@@ -144,14 +154,14 @@ func (s *Service) IncrementChunkCount(ctx context.Context, id string) error {
 func (s *Service) FullTextSearch(ctx context.Context, queryStr string, limit int) ([]SearchResult, error) {
 	var results []SearchResult
 
-	rows, err := s.db.WithContext(ctx).Table("kb_documents").
+	query := s.db.WithContext(ctx).Table("kb_documents").
 		Select("id, title, content").
-		Where("title LIKE ? OR content LIKE ?", "%"+queryStr+"%", "%"+queryStr+"%").
-		Where("status = ?", "indexed").
+		Where("(title LIKE ? OR content LIKE ?)", "%"+queryStr+"%", "%"+queryStr+"%").
+		Where("status IN ?", []string{"indexed", "processing"}).
 		Order("created_at desc").
-		Limit(limit).
-		Rows()
+		Limit(limit)
 
+	rows, err := query.Rows()
 	if err != nil {
 		hlog.CtxErrorf(ctx, "[KB] Full-text search failed: %v", err)
 		return nil, fmt.Errorf("full-text search failed: %w", err)
@@ -177,7 +187,7 @@ func (s *Service) FullTextSearch(ctx context.Context, queryStr string, limit int
 		})
 	}
 
-	hlog.CtxInfof(ctx, "[KB] Full-text search found %d results", len(results))
+	hlog.CtxInfof(ctx, "[KB] Full-text search found %d results for query: %s", len(results), queryStr)
 	return results, nil
 }
 
@@ -265,5 +275,5 @@ func getCurrentTimestamp() string {
 }
 
 func getCurrentTimestampNano() int64 {
-	return int64(1000000000)
+	return time.Now().UnixNano()
 }

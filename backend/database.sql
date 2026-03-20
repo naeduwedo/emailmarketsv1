@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(100) NOT NULL,
     first_name VARCHAR(100),
     last_name VARCHAR(100),
-    avatar VARCHAR(255),
+    avatar TEXT,
     last_login DATETIME,
     status VARCHAR(20) DEFAULT 'active'
 );
@@ -676,7 +676,7 @@ CREATE TABLE IF NOT EXISTS cs_agents (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL UNIQUE,
     nickname VARCHAR(100),
-    avatar VARCHAR(500),
+    avatar TEXT,
     status VARCHAR(20) DEFAULT 'offline',
     max_concurrent INTEGER DEFAULT 5,
     current_sessions INTEGER DEFAULT 0,

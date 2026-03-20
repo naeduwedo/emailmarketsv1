@@ -90,3 +90,21 @@ func (s *LocalStorage) Size(path string) (int64, error) {
 	}
 	return info.Size(), nil
 }
+
+// EnsureDir 确保目录存在
+func (s *LocalStorage) EnsureDir(subPath string) error {
+	fullPath := filepath.Join(s.BasePath, subPath)
+	if err := os.MkdirAll(fullPath, 0755); err != nil {
+		return fmt.Errorf("failed to create directory: %w", err)
+	}
+	// 设置目录权限
+	if err := os.Chmod(fullPath, 0755); err != nil {
+		return fmt.Errorf("failed to set directory permissions: %w", err)
+	}
+	return nil
+}
+
+// GetFullPath 获取完整路径
+func (s *LocalStorage) GetFullPath(path string) string {
+	return filepath.Join(s.BasePath, path)
+}

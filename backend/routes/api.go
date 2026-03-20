@@ -77,8 +77,8 @@ func APIRoutes(app *framework.Application) {
 		r.GET("/robots.txt", adapters.HertzToFramework(seoController.Robots))
 
 		// Auth
-		r.POST("/register", userController.Register)
-		r.POST("/login", userController.Login)
+		r.POST("/api/register", userController.Register)
+		r.POST("/api/login", userController.Login)
 
 		// AI
 		if aiController != nil {
@@ -139,6 +139,19 @@ func APIRoutes(app *framework.Application) {
 			r.PUT("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.UpdateDocument))
 			r.DELETE("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.DeleteDocument))
 			r.POST("/api/css/kb/documents/:id/index", adapters.HertzToFramework(csController.IndexDocument))
+			r.POST("/api/css/kb/upload", adapters.HertzToFramework(csController.UploadKBFiles))
+			r.POST("/api/css/kb/create", adapters.HertzToFramework(csController.CreateDocumentWithContent))
+
+			// Agent Management
+			r.GET("/api/css/agents", adapters.HertzToFramework(csController.ListAgents))
+			r.POST("/api/css/agents", adapters.HertzToFramework(csController.CreateAgent))
+			r.PUT("/api/css/agents/:id", adapters.HertzToFramework(csController.UpdateAgent))
+			r.DELETE("/api/css/agents/:id", adapters.HertzToFramework(csController.DeleteAgent))
+
+			// Session Management
+			r.GET("/api/css/sessions", adapters.HertzToFramework(csController.ListSessions))
+			r.GET("/api/css/sessions/:session_id", adapters.HertzToFramework(csController.GetSession))
+			r.POST("/api/css/sessions/:session_id/assign", adapters.HertzToFramework(csController.AssignSession))
 		}
 		r.GET("/api/categories/:id", adapters.HertzToFramework(categoryController.Get))
 		r.GET("/api/tags", adapters.HertzToFramework(tagController.List))
@@ -210,7 +223,8 @@ func APIRoutes(app *framework.Application) {
 		r.POST("/api/kucoin/balance/snapshot", adapters.HertzToFramework(kucoinController.CreateBalanceSnapshot))
 
 		// User
-		authGroup := r.Group("/user", middleware.JWTMiddleware())
+		authGroup := r.Group("/api/user")
+		authGroup.Use(middleware.JWTMiddleware())
 		{
 			authGroup.GET("/profile", userController.Profile)
 			authGroup.PUT("/profile", userController.UpdateProfile)

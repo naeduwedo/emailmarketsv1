@@ -100,15 +100,18 @@ const handleLocaleChange = () => {
   isPageTranslated.value = false  // Reset the translation state when locale changes
 }
 
-onMounted(() => {
+onMounted(async () => {
   registerLocaleChangeCallback(handleLocaleChange)
+  if (!userStore.currentUser && userStore.getAuthToken()) {
+    await userStore.fetchCurrentUser()
+  }
 })
 
 onUnmounted(() => {
   unregisterLocaleChangeCallback(handleLocaleChange)
 })
 
-const defaultAvatar = '/api/placeholder/32/32'
+const defaultAvatar = 'https://api.dicebear.com/7.x/avataaars/svg?seed=default'
 
 const handleScroll = () => {
   scrolled.value = window.scrollY > 50

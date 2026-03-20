@@ -130,7 +130,7 @@ const comments = ref<Comment[]>([])
 const isLiked = ref(false)
 const likeCount = ref(0)
 const submitting = ref(false)
-const defaultAvatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
+const defaultAvatar = 'https://api.dicebear.com/7.x/avataaars/svg?seed=post'
 
 const commentForm = ref({
   author_name: '',

@@ -29,7 +29,8 @@ COPY --from=builder /app/cfg ./cfg
 COPY --from=builder /app/.env.example ./.env.example
 
 # Create storage directory
-RUN mkdir -p storage/database storage/uploads
+RUN mkdir -p storage/database storage/uploads public/rag public/media public/avatars public/attachments && \
+    chmod -R 755 public storage
 
 EXPOSE 8888
 

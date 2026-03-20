@@ -2,13 +2,17 @@
   <div class="knowledge-base-management">
     <div class="page-header">
       <h2>知识库管理</h2>
-      <el-button type="primary" @click="showCreateDialog">添加文档</el-button>
+      <div class="header-actions">
+        <el-button @click="showTestSearchDialog = true">测试搜索</el-button>
+        <el-button type="warning" @click="reindexAll" :loading="reindexingAll">重新索引全部</el-button>
+        <el-button type="primary" @click="showCreateDialog">添加文档</el-button>
+      </div>
     </div>
-    
+
     <div class="search-filters">
-      <el-input 
-        v-model="searchQuery" 
-        placeholder="搜索文档标题或内容..." 
+      <el-input
+        v-model="searchQuery"
+        placeholder="搜索文档标题或内容..."
         style="width: 300px; margin-right: 10px;"
         clearable
         @keyup.enter="handleSearch"
@@ -24,9 +28,9 @@
       <el-button type="primary" @click="handleSearch">搜索</el-button>
       <el-button @click="resetFilters">重置</el-button>
     </div>
-    
-    <el-table 
-      :data="documents" 
+
+    <el-table
+      :data="documents"
       style="width: 100%; margin-top: 20px;"
       v-loading="loading"
       row-key="id"
@@ -46,7 +50,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="chunk_count" label="分块数" width="80" align="center" />
+      <el-table-column prop="chunk_count" label="分块数" width="80" align="center">
+        <template #default="scope">
+          <el-badge :value="scope.row.chunk_count || 0" :type="scope.row.chunk_count > 0 ? 'success' : 'info'" />
+        </template>
+      </el-table-column>
       <el-table-column prop="status" label="状态" width="100">
         <template #default="scope">
           <el-tag :type="getStatusType(scope.row.status)">{{ getStatusText(scope.row.status) }}</el-tag>
@@ -57,23 +65,24 @@
           {{ formatDate(scope.row.created_at) }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="280" fixed="right">
+      <el-table-column label="操作" width="320" fixed="right">
         <template #default="scope">
           <el-button size="small" @click="viewDocument(scope.row)">查看</el-button>
           <el-button size="small" type="primary" @click="editDocument(scope.row)">编辑</el-button>
-          <el-button 
-            size="small" 
-            type="success" 
+          <el-button
+            size="small"
+            type="success"
             :loading="indexingIds.includes(scope.row.id)"
+            :disabled="scope.row.status === 'indexed'"
             @click="indexDocument(scope.row)"
           >
-            索引
+            {{ scope.row.status === 'indexed' ? '已索引' : '索引' }}
           </el-button>
           <el-button size="small" type="danger" @click="deleteDocument(scope.row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
-    
+
     <div class="pagination" style="margin-top: 20px; text-align: right;">
       <el-pagination
         v-model:current-page="currentPage"
@@ -85,64 +94,93 @@
         @current-change="handleCurrentChange"
       />
     </div>
-    
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="700px" destroy-on-close>
+
+    <!-- 创建/编辑文档弹窗 -->
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="900px" destroy-on-close>
       <el-form :model="currentDocument" label-width="100px" style="padding-right: 20px;">
         <el-form-item label="标题" required>
           <el-input v-model="currentDocument.title" placeholder="请输入文档标题" />
         </el-form-item>
+
         <el-form-item label="分类">
           <el-select v-model="currentDocument.category" placeholder="选择分类" style="width: 100%;" clearable>
             <el-option v-for="cat in categories" :key="cat" :label="cat" :value="cat" />
-            <template #footer>
-              <el-button size="small" @click="showNewCategoryInput = true">新建分类</el-button>
-            </template>
           </el-select>
-          <el-input 
-            v-if="showNewCategoryInput" 
-            v-model="newCategory" 
-            placeholder="输入新分类名" 
-            style="margin-top: 8px;"
-          >
-            <template #append>
-              <el-button @click="addCategory">添加</el-button>
-            </template>
-          </el-input>
         </el-form-item>
+
         <el-form-item label="标签">
-          <el-select 
-            v-model="currentDocument.tags" 
-            placeholder="选择标签" 
-            style="width: 100%;" 
-            multiple 
-            filterable 
+          <el-select
+            v-model="currentDocument.tags"
+            placeholder="选择标签"
+            style="width: 100%;"
+            multiple
+            filterable
             allow-create
             default-first-option
           >
             <el-option v-for="tag in availableTags" :key="tag" :label="tag" :value="tag" />
           </el-select>
         </el-form-item>
+
         <el-form-item label="内容" required>
-          <el-input 
-            v-model="currentDocument.content" 
-            type="textarea" 
-            :rows="10" 
-            placeholder="请输入文档内容，支持富文本"
+          <el-input
+            v-model="currentDocument.content"
+            type="textarea"
+            :rows="8"
+            placeholder="请输入文档内容"
           />
+          <div class="content-hint">
+            <span>字符数: {{ currentDocument.content?.length || 0 }}</span>
+            <span v-if="currentDocument.content">预估分块: {{ Math.ceil((currentDocument.content?.length || 0) / 500) }}</span>
+          </div>
         </el-form-item>
+
+        <el-form-item label="上传文件">
+          <el-upload
+            ref="uploadRef"
+            :auto-upload="false"
+            :limit="10"
+            :on-exceed="handleUploadExceed"
+            :on-change="handleFileChange"
+            :file-list="fileList"
+            accept=".txt,.md,.csv,.json,.xml,.html,.htm,.log,.docx"
+            multiple
+          >
+            <el-button type="primary" plain>
+              <el-icon><UploadFilled /></el-icon>
+              选择文件
+            </el-button>
+            <template #tip>
+              <span class="upload-tip">支持: TXT, MD, CSV, JSON, XML, HTML, DOCX (最多10个文件)</span>
+            </template>
+          </el-upload>
+          <div v-if="fileList.length > 0" class="file-list">
+            <div v-for="(file, index) in fileList" :key="index" class="file-item">
+              <el-icon><Document /></el-icon>
+              <span class="file-name">{{ file.name }}</span>
+              <span class="file-size">({{ formatFileSize(file.size) }})</span>
+              <el-button type="danger" size="small" link @click="removeFile(index)">移除</el-button>
+            </div>
+          </div>
+        </el-form-item>
+
         <el-form-item label="文件URL">
           <el-input v-model="currentDocument.file_url" placeholder="可选：关联文件URL" />
         </el-form-item>
       </el-form>
+
       <template #footer>
         <span class="dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="saveDocument" :loading="saving">保存</el-button>
+          <el-button type="primary" @click="handleSaveOrUpload" :loading="saving">
+            {{ fileList.length > 0 ? '上传并保存' : '保存' }}
+          </el-button>
         </span>
       </template>
     </el-dialog>
-    
-    <el-dialog v-model="viewDialogVisible" title="文档详情" width="700px">
+
+    <!-- 文档详情弹窗 -->
+    <el-dialog v-model="viewDialogVisible" title="文档详情" width="800px" destroy-on-close>
       <div v-if="currentDocument" class="document-view">
         <div class="doc-header">
           <h3>{{ currentDocument.title }}</h3>
@@ -161,24 +199,80 @@
           <pre>{{ currentDocument.content }}</pre>
         </div>
         <div class="doc-info">
-          <p><strong>ID:</strong> {{ currentDocument.id }}</p>
-          <p><strong>分块数:</strong> {{ currentDocument.chunk_count }}</p>
-          <p><strong>创建时间:</strong> {{ formatDate(currentDocument.created_at) }}</p>
-          <p><strong>更新时间:</strong> {{ formatDate(currentDocument.updated_at) }}</p>
+          <el-row :gutter="20">
+            <el-col :span="8"><p><strong>ID:</strong> {{ currentDocument.id }}</p></el-col>
+            <el-col :span="8"><p><strong>分块数:</strong> {{ currentDocument.chunk_count || 0 }}</p></el-col>
+            <el-col :span="8"><p><strong>版本:</strong> {{ currentDocument.version || 1 }}</p></el-col>
+          </el-row>
+          <el-row :gutter="20">
+            <el-col :span="12"><p><strong>创建时间:</strong> {{ formatDate(currentDocument.created_at) }}</p></el-col>
+            <el-col :span="12"><p><strong>更新时间:</strong> {{ formatDate(currentDocument.updated_at) }}</p></el-col>
+          </el-row>
         </div>
       </div>
       <template #footer>
         <el-button @click="viewDialogVisible = false">关闭</el-button>
         <el-button type="primary" @click="editDocument(currentDocument); viewDialogVisible = false">编辑</el-button>
+        <el-button
+          v-if="currentDocument.status !== 'indexed'"
+          type="success"
+          @click="indexDocument(currentDocument); viewDialogVisible = false"
+        >
+          索引此文档
+        </el-button>
       </template>
     </el-dialog>
-    
+
+    <!-- 测试搜索弹窗 -->
+    <el-dialog v-model="showTestSearchDialog" title="测试搜索" width="600px" destroy-on-close>
+      <el-input
+        v-model="testQuery"
+        type="textarea"
+        :rows="3"
+        placeholder="输入测试问题..."
+        style="margin-bottom: 15px;"
+      />
+      <el-button type="primary" @click="runTestSearch" :loading="testingSearch">搜索</el-button>
+
+      <div v-if="testResults.length > 0" class="test-results">
+        <h4>搜索结果 ({{ testResults.length }})</h4>
+        <div v-for="(result, index) in testResults" :key="index" class="test-result-item">
+          <div class="result-header">
+            <strong>{{ result.title }}</strong>
+            <el-tag size="small" :type="result.score > 0.7 ? 'success' : result.score > 0.4 ? 'warning' : 'info'">
+              相关度: {{ (result.score * 100).toFixed(0) }}%
+            </el-tag>
+          </div>
+          <p class="result-content">{{ result.content }}</p>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 分类管理弹窗 -->
+    <el-dialog v-model="showCategoryDialog" title="分类管理" width="500px" destroy-on-close>
+      <div class="category-list">
+        <div v-for="(cat, index) in categories" :key="cat" class="category-item">
+          <span>{{ cat }}</span>
+          <el-button type="danger" size="small" link @click="removeCategory(index)">删除</el-button>
+        </div>
+      </div>
+      <el-input v-model="newCategoryInput" placeholder="输入新分类名" style="margin-top: 15px;">
+        <template #append>
+          <el-button @click="addNewCategory" :disabled="!newCategoryInput">添加</el-button>
+        </template>
+      </el-input>
+    </el-dialog>
+
+    <!-- 知识库统计 -->
     <div class="stats-section" style="margin-top: 30px;">
       <el-card>
         <template #header>
           <div class="card-header">
             <span>知识库统计</span>
-            <el-button size="small" @click="loadStats">刷新</el-button>
+            <div>
+              <el-button size="small" @click="loadStats">刷新</el-button>
+              <el-button size="small" type="primary" @click="showCategoryDialog = true">分类管理</el-button>
+            </div>
           </div>
         </template>
         <div class="stats-grid">
@@ -191,14 +285,42 @@
             <div class="stat-label">向量分块</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number" :style="{ color: '#409EFF' }">{{ stats.vector_search_enabled ? '已启用' : '已禁用' }}</div>
-            <div class="stat-label">向量搜索</div>
+            <div class="stat-number" :style="{ color: '#409EFF' }">{{ stats.indexed_count || 0 }}</div>
+            <div class="stat-label">已索引文档</div>
           </div>
           <div class="stat-item">
-            <div class="stat-number" :style="{ color: '#E6A23C' }">{{ stats.fulltext_search_enabled ? '已启用' : '已禁用' }}</div>
-            <div class="stat-label">全文搜索</div>
+            <div class="stat-number" :style="{ color: '#E6A23C' }">{{ stats.processing_count || 0 }}</div>
+            <div class="stat-label">处理中</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" :style="{ color: '#909399' }">{{ stats.failed_count || 0 }}</div>
+            <div class="stat-label">失败</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" :style="{ color: '#67C23A' }">{{ stats.vector_search_enabled ? '已启用' : '已禁用' }}</div>
+            <div class="stat-label">向量搜索</div>
           </div>
         </div>
+      </el-card>
+    </div>
+
+    <!-- RAG 配置说明 -->
+    <div class="rag-info" style="margin-top: 30px;">
+      <el-card>
+        <template #header>
+          <span>RAG 检索说明</span>
+        </template>
+        <el-alert type="info" :closable="false">
+          <template #title>
+            <strong>当前 RAG 配置</strong>
+          </template>
+          <ul style="margin: 10px 0; padding-left: 20px;">
+            <li>检索模式: <strong>混合搜索</strong> (向量 70% + 关键词 30%)</li>
+            <li>检索数量: <strong>Top {{ stats.top_k || 5 }}</strong> 条相关文档</li>
+            <li>分块大小: <strong>500 字符</strong></li>
+            <li>嵌入模型: <strong>{{ stats.embed_model || 'nomic-embed-text' }}</strong></li>
+          </ul>
+        </el-alert>
       </el-card>
     </div>
   </div>
@@ -207,6 +329,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { UploadFilled, Document } from '@element-plus/icons-vue'
 import axios from 'axios'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
@@ -230,9 +353,20 @@ interface KBDocument {
 
 interface KBStats {
   total_documents?: number
+  indexed_count?: number
+  processing_count?: number
+  failed_count?: number
   total_chunks?: number
   vector_search_enabled?: boolean
   fulltext_search_enabled?: boolean
+  top_k?: number
+  embed_model?: string
+}
+
+interface TestSearchResult {
+  title: string
+  content: string
+  score: number
 }
 
 const loading = ref(false)
@@ -250,8 +384,22 @@ const indexingIds = ref<string[]>([])
 const showNewCategoryInput = ref(false)
 const newCategory = ref('')
 
+const showTestSearchDialog = ref(false)
+const showCategoryDialog = ref(false)
+const newCategoryInput = ref('')
+const testQuery = ref('')
+const testResults = ref<TestSearchResult[]>([])
+const testingSearch = ref(false)
+const reindexingAll = ref(false)
+
+const uploadRef = ref()
+const fileList = ref<any[]>([])
+
 const stats = ref<KBStats>({
   total_documents: 0,
+  indexed_count: 0,
+  processing_count: 0,
+  failed_count: 0,
   total_chunks: 0,
   vector_search_enabled: false,
   fulltext_search_enabled: true
@@ -308,11 +456,23 @@ const loadStats = async () => {
 
     if (response.data.success && response.data.data.engine) {
       const engine = response.data.data.engine
+      const ragStats = engine.rag_stats || {}
+      const allDocs = response.data.data.documents || []
+
+      const indexedCount = allDocs.filter((d: KBDocument) => d.status === 'indexed').length
+      const processingCount = allDocs.filter((d: KBDocument) => d.status === 'processing').length
+      const failedCount = allDocs.filter((d: KBDocument) => d.status === 'failed').length
+
       stats.value = {
-        total_documents: engine.rag_stats?.total_documents || 0,
-        total_chunks: engine.rag_stats?.total_chunks || 0,
-        vector_search_enabled: engine.rag_stats?.vector_search_enabled || false,
-        fulltext_search_enabled: engine.rag_stats?.fulltext_search_enabled || true
+        total_documents: ragStats.total_documents || allDocs.length || 0,
+        indexed_count: indexedCount,
+        processing_count: processingCount,
+        failed_count: failedCount,
+        total_chunks: ragStats.total_chunks || 0,
+        vector_search_enabled: ragStats.vector_search_enabled || false,
+        fulltext_search_enabled: ragStats.fulltext_search_enabled || true,
+        top_k: engine.top_k || 5,
+        embed_model: engine.embed_model || 'nomic-embed-text'
       }
     }
   } catch (error) {
@@ -342,6 +502,7 @@ const showCreateDialog = () => {
     content: '',
     file_url: ''
   }
+  fileList.value = []
   dialogVisible.value = true
 }
 
@@ -353,11 +514,24 @@ const viewDocument = (doc: KBDocument) => {
 const editDocument = (doc: KBDocument) => {
   isEdit.value = true
   dialogTitle.value = '编辑文档'
-  currentDocument.value = { 
+  currentDocument.value = {
     ...doc,
     tags: doc.tags || ''
   }
   dialogVisible.value = true
+}
+
+const handleSaveOrUpload = async () => {
+  if (!currentDocument.value.title) {
+    ElMessage.error('请输入文档标题')
+    return
+  }
+
+  if (fileList.value.length > 0) {
+    await uploadFiles()
+  } else {
+    await saveDocument()
+  }
 }
 
 const saveDocument = async () => {
@@ -371,8 +545,8 @@ const saveDocument = async () => {
     const payload = {
       title: currentDocument.value.title,
       category: currentDocument.value.category || '',
-      tags: Array.isArray(currentDocument.value.tags) 
-        ? currentDocument.value.tags.join(',') 
+      tags: Array.isArray(currentDocument.value.tags)
+        ? currentDocument.value.tags.join(',')
         : currentDocument.value.tags,
       content: currentDocument.value.content,
       file_url: currentDocument.value.file_url || ''
@@ -384,7 +558,7 @@ const saveDocument = async () => {
       })
       ElMessage.success('文档更新成功')
     } else {
-      await axios.post(`${API_BASE_URL}/api/css/kb/documents`, payload, {
+      await axios.post(`${API_BASE_URL}/api/css/kb/create`, payload, {
         headers: getAuthHeaders()
       })
       ElMessage.success('文档创建成功')
@@ -400,7 +574,88 @@ const saveDocument = async () => {
   }
 }
 
+const uploadFiles = async () => {
+  if (fileList.value.length === 0) {
+    ElMessage.warning('请先选择要上传的文件')
+    return
+  }
+
+  saving.value = true
+  try {
+    const formData = new FormData()
+
+    for (const file of fileList.value) {
+      formData.append('files', file.raw)
+    }
+
+    if (currentDocument.value.title) {
+      formData.append('title', currentDocument.value.title)
+    }
+    if (currentDocument.value.category) {
+      formData.append('category', currentDocument.value.category)
+    }
+    if (currentDocument.value.tags) {
+      const tags = Array.isArray(currentDocument.value.tags)
+        ? currentDocument.value.tags.join(',')
+        : currentDocument.value.tags
+      if (tags) {
+        formData.append('tags', tags)
+      }
+    }
+
+    const response = await axios.post(`${API_BASE_URL}/api/css/kb/upload`, formData, {
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+
+    if (response.data.success) {
+      const createdCount = response.data.count || 0
+      ElMessage.success(`成功创建 ${createdCount} 个文档`)
+
+      if (response.data.errors && response.data.errors.length > 0) {
+        ElMessage.warning(`部分文件处理失败: ${response.data.errors.join(', ')}`)
+      }
+
+      dialogVisible.value = false
+      fileList.value = []
+      loadDocuments()
+      loadStats()
+    } else {
+      ElMessage.error(response.data.error || '上传失败')
+    }
+  } catch (error: any) {
+    console.error('Upload files error:', error)
+    ElMessage.error(error.response?.data?.error || '文件上传失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+const handleFileChange = (file: any, files: any[]) => {
+  fileList.value = files
+}
+
+const handleUploadExceed = () => {
+  ElMessage.warning('最多只能上传 10 个文件')
+}
+
+const removeFile = (index: number) => {
+  fileList.value.splice(index, 1)
+}
+
+const formatFileSize = (bytes: number) => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
 const indexDocument = async (doc: KBDocument) => {
+  if (!doc.id) return
+
   try {
     await ElMessageBox.confirm(
       `确定要为文档「${doc.title}」创建向量索引吗？这将使其可以被AI客服检索到。`,
@@ -408,12 +663,12 @@ const indexDocument = async (doc: KBDocument) => {
       { type: 'info' }
     )
 
-    indexingIds.value.push(doc.id!)
-    
+    indexingIds.value.push(doc.id)
+
     await axios.post(`${API_BASE_URL}/api/css/kb/documents/${doc.id}/index`, {}, {
       headers: getAuthHeaders()
     })
-    
+
     ElMessage.success('文档索引成功')
     loadDocuments()
     loadStats()
@@ -438,7 +693,7 @@ const deleteDocument = async (doc: KBDocument) => {
     await axios.delete(`${API_BASE_URL}/api/css/kb/documents/${doc.id}`, {
       headers: getAuthHeaders()
     })
-    
+
     ElMessage.success('文档删除成功')
     loadDocuments()
     loadStats()
@@ -450,6 +705,73 @@ const deleteDocument = async (doc: KBDocument) => {
   }
 }
 
+const reindexAll = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要重新索引所有文档吗？这将重新生成所有文档的向量。`,
+      '确认重新索引',
+      { type: 'warning' }
+    )
+
+    reindexingAll.value = true
+
+    const indexedDocs = documents.value.filter(d => d.status === 'indexed')
+    for (const doc of indexedDocs) {
+      if (doc.id) {
+        await axios.post(`${API_BASE_URL}/api/css/kb/documents/${doc.id}/index`, {}, {
+          headers: getAuthHeaders()
+        })
+      }
+    }
+
+    ElMessage.success('全部文档重新索引完成')
+    loadDocuments()
+    loadStats()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('Reindex all error:', error)
+      ElMessage.error(error.response?.data?.error || '重新索引失败')
+    }
+  } finally {
+    reindexingAll.value = false
+  }
+}
+
+const runTestSearch = async () => {
+  if (!testQuery.value.trim()) {
+    ElMessage.warning('请输入搜索内容')
+    return
+  }
+
+  testingSearch.value = true
+  testResults.value = []
+
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/css/question`, {
+      question: testQuery.value,
+      session_id: 'test_' + Date.now(),
+      channel: 'admin_test'
+    }, {
+      headers: getAuthHeaders()
+    })
+
+    if (response.data.success && response.data.data?.sources) {
+      testResults.value = response.data.data.sources.map((s: any) => ({
+        title: s.title || '未知文档',
+        content: s.content || s.snippet || '',
+        score: s.relevance || 0
+      }))
+    } else if (response.data.data?.answer) {
+      ElMessage.info('AI回答: ' + response.data.data.answer)
+    }
+  } catch (error: any) {
+    console.error('Test search error:', error)
+    ElMessage.error(error.response?.data?.error || '搜索测试失败')
+  } finally {
+    testingSearch.value = false
+  }
+}
+
 const addCategory = () => {
   if (newCategory.value && !categories.value.includes(newCategory.value)) {
     categories.value.push(newCategory.value)
@@ -457,6 +779,17 @@ const addCategory = () => {
   }
   showNewCategoryInput.value = false
   newCategory.value = ''
+}
+
+const addNewCategory = () => {
+  if (newCategoryInput.value && !categories.value.includes(newCategoryInput.value)) {
+    categories.value.push(newCategoryInput.value)
+    newCategoryInput.value = ''
+  }
+}
+
+const removeCategory = (index: number) => {
+  categories.value.splice(index, 1)
 }
 
 const parseTags = (tags: string) => {
@@ -518,6 +851,11 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
 }
 
 .search-filters {
@@ -617,5 +955,102 @@ onMounted(() => {
 
 .text-muted {
   color: #909399;
+}
+
+.content-hint {
+  display: flex;
+  gap: 15px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.test-results {
+  margin-top: 15px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.test-results h4 {
+  margin-bottom: 10px;
+  color: #409eff;
+}
+
+.test-result-item {
+  background: #f5f7fa;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.result-content {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  max-height: 100px;
+  overflow: hidden;
+}
+
+.category-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.category-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.upload-section {
+  padding: 20px;
+}
+
+.file-list {
+  margin-top: 10px;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #f5f7fa;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  color: #909399;
+  font-size: 12px;
+}
+
+.upload-tip {
+  margin-left: 10px;
+  color: #909399;
+  font-size: 12px;
+}
+
+.rag-info ul {
+  margin: 5px 0;
 }
 </style>

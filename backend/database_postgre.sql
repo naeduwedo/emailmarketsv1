@@ -2,6 +2,10 @@
 -- Generated based on GORM models
 -- PostgreSQL 15+
 
+-- MIGRATION: If upgrading from previous version, run this to fix avatar field:
+-- ALTER TABLE users ALTER COLUMN avatar TYPE TEXT;
+-- ALTER TABLE cs_agents ALTER COLUMN avatar TYPE TEXT;
+
 -- Enable pgvector extension for vector search (optional, skip if not available)
 -- CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -16,7 +20,7 @@ CREATE TABLE users (
     password VARCHAR(100) NOT NULL,
     first_name VARCHAR(100),
     last_name VARCHAR(100),
-    avatar VARCHAR(255),
+    avatar TEXT,
     last_login TIMESTAMP,
     status VARCHAR(20) DEFAULT 'active'
 );
@@ -465,34 +469,36 @@ CREATE INDEX idx_css_messages_session_id ON css_messages(session_id);
 
 -- KB Documents table
 CREATE TABLE kb_documents (
-    id BIGSERIAL PRIMARY KEY,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    title VARCHAR(255),
+    id VARCHAR(36) PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
     category VARCHAR(100),
     tags TEXT,
-    content TEXT,
+    content TEXT NOT NULL,
     file_url VARCHAR(500),
     file_type VARCHAR(50),
     file_size BIGINT,
     chunk_count INTEGER DEFAULT 0,
-    status VARCHAR(20) DEFAULT 'active',
+    status VARCHAR(20) DEFAULT 'processing',
     version INTEGER DEFAULT 1,
-    created_by BIGINT
+    created_by BIGINT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX idx_kb_documents_category ON kb_documents(category);
 CREATE INDEX idx_kb_documents_status ON kb_documents(status);
+CREATE INDEX idx_kb_documents_created_by ON kb_documents(created_by);
 
 -- KB Chunks table
 CREATE TABLE kb_chunks (
-    id BIGSERIAL PRIMARY KEY,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    document_id BIGINT,
-    chunk_order INTEGER,
-    content TEXT,
+    id VARCHAR(36) PRIMARY KEY,
+    document_id VARCHAR(36) NOT NULL,
+    chunk_order INTEGER NOT NULL,
+    content TEXT NOT NULL,
     vector TEXT,
-    token_count INTEGER,
-    metadata TEXT
+    token_count INTEGER DEFAULT 0,
+    metadata TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_kb_chunks_document FOREIGN KEY (document_id) REFERENCES kb_documents(id)
 );
 CREATE INDEX idx_kb_chunks_document_id ON kb_chunks(document_id);
 
@@ -503,7 +509,7 @@ CREATE TABLE cs_agents (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     user_id BIGINT,
     nickname VARCHAR(100),
-    avatar VARCHAR(255),
+    avatar TEXT,
     status VARCHAR(20) DEFAULT 'online',
     max_concurrent INTEGER DEFAULT 5,
     current_sessions INTEGER DEFAULT 0,

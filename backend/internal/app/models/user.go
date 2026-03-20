@@ -14,7 +14,7 @@ type User struct {
 	Password  string     `gorm:"size:100;not null" json:"-"`
 	FirstName string     `gorm:"size:100" json:"first_name"`
 	LastName  string     `gorm:"size:100" json:"last_name"`
-	Avatar    string     `gorm:"size:255" json:"avatar"`
+	Avatar    string     `gorm:"type:text" json:"avatar"`
 	LastLogin *time.Time `json:"last_login"`
 	Status    string     `gorm:"size:20;default:'active'" json:"status"` // active, inactive, banned
 
