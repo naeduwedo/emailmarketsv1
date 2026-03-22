@@ -285,12 +285,14 @@ CREATE TABLE "kb_chunks" (
   "metadata" TEXT,
   "created_at" DATETIME DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY ("id"),
-  FOREIGN KEY ("document_id") REFERENCES "kb_documents" ("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+  FOREIGN KEY ("document_id") REFERENCES "kb_documents" ("id") ON DELETE CASCADE
 );
 
 -- ----------------------------
 -- Records of kb_chunks
 -- ----------------------------
+CREATE INDEX IF NOT EXISTS "idx_kb_chunks_document_id" ON "kb_chunks" ("document_id");
+CREATE INDEX IF NOT EXISTS "idx_kb_chunks_created_at" ON "kb_chunks" ("created_at");
 
 -- ----------------------------
 -- Table structure for kb_documents
@@ -317,6 +319,10 @@ CREATE TABLE "kb_documents" (
 -- ----------------------------
 -- Records of kb_documents
 -- ----------------------------
+CREATE INDEX IF NOT EXISTS "idx_kb_documents_category" ON "kb_documents" ("category");
+CREATE INDEX IF NOT EXISTS "idx_kb_documents_status" ON "kb_documents" ("status");
+CREATE INDEX IF NOT EXISTS "idx_kb_documents_created_by" ON "kb_documents" ("created_by");
+CREATE INDEX IF NOT EXISTS "idx_kb_documents_created_at" ON "kb_documents" ("created_at");
 
 -- ----------------------------
 -- Table structure for kucoin_accounts

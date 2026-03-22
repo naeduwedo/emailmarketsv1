@@ -3,6 +3,7 @@ package css
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/clarkzhu2020/aidecms/pkg/css/conversation"
@@ -320,12 +321,20 @@ func (e *CSSEngine) suggestActions(question string, answer string, docs []rag.Do
 }
 
 func (e *CSSEngine) GetEngineStats() map[string]interface{} {
-	return map[string]interface{}{
+	stats := map[string]interface{}{
 		"config":        e.config,
 		"ai_model":      e.config.DefaultModel,
 		"rag_enabled":   e.ragRetriever != nil,
 		"session_count": e.convManager.GetSessionCount(),
 	}
+
+	if e.kbService != nil {
+		ctx := context.Background()
+		docCount, _ := e.kbService.GetDocumentCount(ctx)
+		stats["document_count"] = docCount
+	}
+
+	return stats
 }
 
 func (e *CSSEngine) CreateDocument(ctx context.Context, doc *kb.Document) error {
@@ -386,6 +395,127 @@ func (e *CSSEngine) IndexDocument(ctx context.Context, id string) error {
 	}
 
 	return e.kbService.UpdateDocumentStatus(ctx, id, "indexed")
+}
+
+func (e *CSSEngine) IndexAllDocuments(ctx context.Context) (int, error) {
+	if e.kbService == nil {
+		return 0, fmt.Errorf("knowledge base service not initialized")
+	}
+	if e.ragRetriever == nil {
+		return 0, fmt.Errorf("RAG retriever not initialized")
+	}
+
+	docs, _, err := e.kbService.GetDocuments(ctx, "", "processing", 1, 1000)
+	if err != nil {
+		return 0, err
+	}
+
+	indexed := 0
+	for _, doc := range docs {
+		if err := e.IndexDocument(ctx, doc.ID); err != nil {
+			hlog.CtxErrorf(ctx, "[Engine] Failed to index document %s: %v", doc.ID, err)
+			continue
+		}
+		indexed++
+	}
+
+	return indexed, nil
+}
+
+func (e *CSSEngine) SearchKB(ctx context.Context, query string, topK int) ([]rag.Document, error) {
+	if e.ragRetriever == nil {
+		return nil, fmt.Errorf("RAG retriever not initialized")
+	}
+	return e.ragRetriever.Search(ctx, query, topK)
+}
+
+func (e *CSSEngine) AskWithKB(ctx context.Context, question string, topK int) (string, []rag.Document, error) {
+	docs, err := e.SearchKB(ctx, question, topK)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if len(docs) == 0 {
+		return "抱歉，知识库中没有找到相关信息。", nil, nil
+	}
+
+	contextStr := buildContextFromDocs(docs)
+	prompt := fmt.Sprintf("基于以下知识库内容回答用户问题。如果知识库中没有相关信息，请说明无法回答。\n\n知识库内容：\n%s\n\n用户问题：%s", contextStr, question)
+
+	answer, err := e.callAI(ctx, prompt)
+	if err != nil {
+		return "", docs, fmt.Errorf("AI回答失败: %w", err)
+	}
+
+	return answer, docs, nil
+}
+
+func buildContextFromDocs(docs []rag.Document) string {
+	if len(docs) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for i, doc := range docs {
+		sb.WriteString(fmt.Sprintf("【文档%d】%s\n%s\n\n", i+1, doc.Title, doc.Content))
+	}
+	return sb.String()
+}
+
+func (e *CSSEngine) GetConversationHistory(ctx context.Context, sessionID string, limit int) ([]map[string]interface{}, error) {
+	if e.convManager == nil {
+		return nil, fmt.Errorf("conversation manager not initialized")
+	}
+
+	messages, err := e.convManager.GetHistory(ctx, sessionID, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]map[string]interface{}, len(messages))
+	for i, msg := range messages {
+		result[i] = map[string]interface{}{
+			"id":         msg.ID,
+			"role":       msg.Role,
+			"content":    msg.Content,
+			"created_at": msg.CreatedAt.Format("2006-01-02 15:04:05"),
+		}
+	}
+
+	return result, nil
+}
+
+func (e *CSSEngine) GetStats(ctx context.Context) (map[string]interface{}, error) {
+	stats := make(map[string]interface{})
+
+	if e.convManager != nil {
+		sessionStats, _ := e.convManager.GetSessionStats(ctx)
+		agentStats, _ := e.convManager.GetAgentStats(ctx)
+		todayStats, _ := e.convManager.GetTodayStats(ctx)
+
+		for k, v := range sessionStats {
+			stats[k] = v
+		}
+		for k, v := range agentStats {
+			stats[k] = v
+		}
+		for k, v := range todayStats {
+			stats[k] = v
+		}
+	}
+
+	if e.kbService != nil {
+		docCount, _ := e.kbService.GetDocumentCount(ctx)
+		stats["total_documents"] = docCount
+	}
+
+	if e.ragRetriever != nil {
+		ragStats, _ := e.ragRetriever.GetRetrieverStats(ctx)
+		for k, v := range ragStats {
+			stats[k] = v
+		}
+	}
+
+	return stats, nil
 }
 
 func containsString(s, substr string) bool {

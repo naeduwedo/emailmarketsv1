@@ -656,6 +656,7 @@ CREATE TABLE IF NOT EXISTS kb_documents (
 CREATE INDEX IF NOT EXISTS idx_kb_documents_category ON kb_documents(category);
 CREATE INDEX IF NOT EXISTS idx_kb_documents_status ON kb_documents(status);
 CREATE INDEX IF NOT EXISTS idx_kb_documents_created_by ON kb_documents(created_by);
+CREATE INDEX IF NOT EXISTS idx_kb_documents_created_at ON kb_documents(created_at);
 
 -- 知识库文档分块表
 CREATE TABLE IF NOT EXISTS kb_chunks (
@@ -667,9 +668,10 @@ CREATE TABLE IF NOT EXISTS kb_chunks (
     token_count INTEGER DEFAULT 0,
     metadata TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (document_id) REFERENCES kb_documents(id)
+    FOREIGN KEY (document_id) REFERENCES kb_documents(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_kb_chunks_document_id ON kb_chunks(document_id);
+CREATE INDEX IF NOT EXISTS idx_kb_chunks_created_at ON kb_chunks(created_at);
 
 -- 客服人员表
 CREATE TABLE IF NOT EXISTS cs_agents (

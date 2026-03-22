@@ -139,8 +139,11 @@ func APIRoutes(app *framework.Application) {
 			r.PUT("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.UpdateDocument))
 			r.DELETE("/api/css/kb/documents/:id", adapters.HertzToFramework(csController.DeleteDocument))
 			r.POST("/api/css/kb/documents/:id/index", adapters.HertzToFramework(csController.IndexDocument))
+			r.POST("/api/css/kb/index-all", adapters.HertzToFramework(csController.IndexAllDocuments))
 			r.POST("/api/css/kb/upload", adapters.HertzToFramework(csController.UploadKBFiles))
 			r.POST("/api/css/kb/create", adapters.HertzToFramework(csController.CreateDocumentWithContent))
+			r.GET("/api/css/kb/search", adapters.HertzToFramework(csController.KBSearch))
+			r.POST("/api/css/kb/ask", adapters.HertzToFramework(csController.AskKB))
 
 			// Agent Management
 			r.GET("/api/css/agents", adapters.HertzToFramework(csController.ListAgents))

@@ -176,6 +176,85 @@ func (s *UserService) ParseJWT(tokenString string) (uint, error) {
 	return uint(userID), nil
 }
 
+// GenerateRefreshToken 生成刷新令牌
+func (s *UserService) GenerateRefreshToken(userID uint) (string, error) {
+	claims := jwt.MapClaims{
+		"user_id": userID,
+		"type":    "refresh",
+		"exp":     time.Now().Add(config.JWT.GetRefreshExpiresTime()).Unix(),
+		"iat":     time.Now().Unix(),
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	tokenString, err := token.SignedString([]byte(config.JWT.SecretKey))
+	if err != nil {
+		return "", err
+	}
+
+	return tokenString, nil
+}
+
+// RefreshToken 刷新访问令牌
+func (s *UserService) RefreshToken(refreshToken string) (string, string, error) {
+	token, err := jwt.Parse(refreshToken, func(token *jwt.Token) (interface{}, error) {
+		return []byte(config.JWT.SecretKey), nil
+	})
+
+	if err != nil || !token.Valid {
+		return "", "", errors.New("无效的刷新令牌")
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", "", errors.New("无效的令牌声明")
+	}
+
+	tokenType, _ := claims["type"].(string)
+	if tokenType != "refresh" {
+		return "", "", errors.New("无效的令牌类型")
+	}
+
+	userID, ok := claims["user_id"].(float64)
+	if !ok {
+		return "", "", errors.New("无效的用户ID")
+	}
+
+	accessToken, err := s.GenerateJWT(uint(userID))
+	if err != nil {
+		return "", "", err
+	}
+
+	newRefreshToken, err := s.GenerateRefreshToken(uint(userID))
+	if err != nil {
+		return "", "", err
+	}
+
+	return accessToken, newRefreshToken, nil
+}
+
+// GetTokenExpiry 获取令牌过期时间
+func (s *UserService) GetTokenExpiry(tokenString string) (time.Time, error) {
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		return []byte(config.JWT.SecretKey), nil
+	})
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return time.Time{}, errors.New("无效的令牌声明")
+	}
+
+	exp, ok := claims["exp"].(float64)
+	if !ok {
+		return time.Time{}, errors.New("无效的过期时间")
+	}
+
+	return time.Unix(int64(exp), 0), nil
+}
+
 // ListUsers 获取用户列表
 func (s *UserService) ListUsers(page, perPage int) ([]models.User, int64, error) {
 	var users []models.User

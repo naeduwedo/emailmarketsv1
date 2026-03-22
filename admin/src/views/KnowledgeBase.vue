@@ -436,9 +436,9 @@ const loadDocuments = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success) {
-      documents.value = response.data.data.documents || []
-      totalDocuments.value = response.data.data.total || 0
+    if (response.success) {
+      documents.value = response.data?.documents || []
+      totalDocuments.value = response.data?.total || 0
     }
   } catch (error: any) {
     console.error('Load documents error:', error)
@@ -454,17 +454,16 @@ const loadStats = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success && response.data.data.engine) {
-      const engine = response.data.data.engine
+    if (response.success) {
+      const engine = response.data?.engine || {}
       const ragStats = engine.rag_stats || {}
-      const allDocs = response.data.data.documents || []
 
-      const indexedCount = allDocs.filter((d: KBDocument) => d.status === 'indexed').length
-      const processingCount = allDocs.filter((d: KBDocument) => d.status === 'processing').length
-      const failedCount = allDocs.filter((d: KBDocument) => d.status === 'failed').length
+      const indexedCount = documents.value.filter((d: KBDocument) => d.status === 'indexed').length
+      const processingCount = documents.value.filter((d: KBDocument) => d.status === 'processing').length
+      const failedCount = documents.value.filter((d: KBDocument) => d.status === 'failed').length
 
       stats.value = {
-        total_documents: ragStats.total_documents || allDocs.length || 0,
+        total_documents: ragStats.total_documents || documents.value.length || 0,
         indexed_count: indexedCount,
         processing_count: processingCount,
         failed_count: failedCount,
@@ -610,12 +609,12 @@ const uploadFiles = async () => {
       }
     })
 
-    if (response.data.success) {
-      const createdCount = response.data.count || 0
+    if (response.success) {
+      const createdCount = response.count || 0
       ElMessage.success(`成功创建 ${createdCount} 个文档`)
 
-      if (response.data.errors && response.data.errors.length > 0) {
-        ElMessage.warning(`部分文件处理失败: ${response.data.errors.join(', ')}`)
+      if (response.errors && response.errors.length > 0) {
+        ElMessage.warning(`部分文件处理失败: ${response.errors.join(', ')}`)
       }
 
       dialogVisible.value = false
@@ -623,7 +622,7 @@ const uploadFiles = async () => {
       loadDocuments()
       loadStats()
     } else {
-      ElMessage.error(response.data.error || '上传失败')
+      ElMessage.error(response.error || '上传失败')
     }
   } catch (error: any) {
     console.error('Upload files error:', error)
@@ -755,14 +754,15 @@ const runTestSearch = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success && response.data.data?.sources) {
-      testResults.value = response.data.data.sources.map((s: any) => ({
+    if (response.success) {
+      testResults.value = (response.data?.sources || response.data?.result || []).map((s: any) => ({
         title: s.title || '未知文档',
         content: s.content || s.snippet || '',
-        score: s.relevance || 0
+        score: s.relevance || s.score || 0
       }))
-    } else if (response.data.data?.answer) {
-      ElMessage.info('AI回答: ' + response.data.data.answer)
+      if (response.data?.answer) {
+        ElMessage.info('AI回答: ' + response.data.answer)
+      }
     }
   } catch (error: any) {
     console.error('Test search error:', error)

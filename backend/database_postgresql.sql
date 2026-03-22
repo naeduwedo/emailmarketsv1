@@ -655,6 +655,7 @@ CREATE TABLE kb_documents (
 CREATE INDEX idx_kb_documents_category ON kb_documents(category);
 CREATE INDEX idx_kb_documents_status ON kb_documents(status);
 CREATE INDEX idx_kb_documents_created_by ON kb_documents(created_by);
+CREATE INDEX idx_kb_documents_created_at ON kb_documents(created_at);
 
 -- 知识库文档分块表 (PostgreSQL 可使用 pgvector 扩展存储向量)
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -668,9 +669,10 @@ CREATE TABLE kb_chunks (
     token_count INTEGER DEFAULT 0,
     metadata TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_kb_chunks_document FOREIGN KEY (document_id) REFERENCES kb_documents(id)
+    CONSTRAINT fk_kb_chunks_document FOREIGN KEY (document_id) REFERENCES kb_documents(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_kb_chunks_document_id ON kb_chunks(document_id);
+CREATE INDEX idx_kb_chunks_created_at ON kb_chunks(created_at);
 
 -- 客服人员表
 CREATE TABLE cs_agents (

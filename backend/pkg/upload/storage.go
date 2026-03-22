@@ -1,11 +1,105 @@
 package upload
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+// Allowed MIME types and their magic number signatures
+var allowedTypes = map[string][]byte{
+	"image/jpeg":         {0xFF, 0xD8, 0xFF},
+	"image/png":          {0x89, 0x50, 0x4E, 0x47},
+	"image/gif":          {0x47, 0x49, 0x46, 0x38},
+	"application/pdf":    {0x25, 0x50, 0x44, 0x46},
+	"text/plain":         {},
+	"text/csv":           {},
+	"application/json":   {},
+	"application/xml":    {},
+	"text/html":          {},
+	"application/msword": {0xD0, 0xCF, 0x11, 0xE0},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {},
+}
+
+// AllowedExtensions 文件扩展名映射
+var AllowedExtensions = map[string]string{
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png":  "image/png",
+	".gif":  "image/gif",
+	".pdf":  "application/pdf",
+	".txt":  "text/plain",
+	".csv":  "text/csv",
+	".json": "application/json",
+	".xml":  "application/xml",
+	".html": "text/html",
+	".htm":  "text/html",
+	".doc":  "application/msword",
+	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	".md":   "text/plain",
+	".log":  "text/plain",
+}
+
+// MaxFileSize 最大文件大小 (10MB)
+const MaxFileSize = 10 * 1024 * 1024
+
+// FileValidator 文件验证器
+type FileValidator struct {
+	MaxSize int64
+}
+
+// NewFileValidator 创建文件验证器
+func NewFileValidator(maxSize int64) *FileValidator {
+	if maxSize <= 0 {
+		maxSize = MaxFileSize
+	}
+	return &FileValidator{MaxSize: maxSize}
+}
+
+// ValidateFile 验证文件
+func (v *FileValidator) ValidateFile(filename string, content []byte) error {
+	ext := strings.ToLower(filepath.Ext(filename))
+
+	mimeType, ok := AllowedExtensions[ext]
+	if !ok {
+		return fmt.Errorf("forbidden file extension: %s", ext)
+	}
+
+	if len(content) > int(v.MaxSize) {
+		return fmt.Errorf("file size exceeds maximum allowed size of %d bytes", v.MaxSize)
+	}
+
+	if signatures, ok := allowedTypes[mimeType]; ok && len(signatures) > 0 {
+		if !bytes.HasPrefix(content, signatures) {
+			return fmt.Errorf("file content does not match declared type: %s", mimeType)
+		}
+	}
+
+	return nil
+}
+
+// ValidateExtension 验证文件扩展名
+func ValidateExtension(filename string) (string, error) {
+	ext := strings.ToLower(filepath.Ext(filename))
+	mimeType, ok := AllowedExtensions[ext]
+	if !ok {
+		return "", fmt.Errorf("forbidden file extension: %s", ext)
+	}
+	return mimeType, nil
+}
+
+// ValidateContentType 验证Content-Type
+func ValidateContentType(contentType string) error {
+	for allowed := range allowedTypes {
+		if contentType == allowed {
+			return nil
+		}
+	}
+	return fmt.Errorf("forbidden content type: %s", contentType)
+}
 
 // Storage 存储接口
 type Storage interface {

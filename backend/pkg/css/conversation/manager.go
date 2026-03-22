@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"gorm.io/gorm"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
+	"gorm.io/gorm"
 )
 
 // Manager 对话管理器
@@ -27,32 +27,32 @@ func NewManager(db *gorm.DB) *Manager {
 
 // Session 会话
 type Session struct {
-	ID           string    `gorm:"type:varchar(36);primaryKey"`
-	UserID       *uint64   `gorm:"type:bigint unsigned"`
-	Channel      string    `gorm:"type:varchar(50);not null"`
-	ChannelID    string    `gorm:"type:varchar(100)"`
-	Status       string    `gorm:"type:varchar(20);default:'active'"`
-	AssignedTo   *uint64   `gorm:"type:bigint unsigned"`
-	Confidence   float32   `gorm:"type:float;default:0.8"`
-	MessageCount int       `gorm:"type:int;default:0"`
-	LastActiveAt time.Time `gorm:"type:datetime"`
+	ID             string    `gorm:"type:varchar(36);primaryKey"`
+	UserID         *uint64   `gorm:"type:bigint unsigned"`
+	Channel        string    `gorm:"type:varchar(50);not null"`
+	ChannelID      string    `gorm:"type:varchar(100)"`
+	Status         string    `gorm:"type:varchar(20);default:'active'"`
+	AssignedTo     *uint64   `gorm:"type:bigint unsigned"`
+	Confidence     float32   `gorm:"type:float;default:0.8"`
+	MessageCount   int       `gorm:"type:int;default:0"`
+	LastActiveAt   time.Time `gorm:"type:datetime"`
 	TransferReason string    `gorm:"type:varchar(255)"`
-	Metadata     string    `gorm:"type:text"`
-	CreatedAt    time.Time `gorm:"type:datetime;autoCreateTime"`
-	UpdatedAt    time.Time `gorm:"type:datetime;autoUpdateTime"`
+	Metadata       string    `gorm:"type:text"`
+	CreatedAt      time.Time `gorm:"type:datetime;autoCreateTime"`
+	UpdatedAt      time.Time `gorm:"type:datetime;autoUpdateTime"`
 }
 
 // Message 消息
 type Message struct {
-	ID           string  `gorm:"type:varchar(36);primaryKey"`
-	SessionID     string  `gorm:"type:varchar(36);not null;index"`
-	Role         string  `gorm:"type:varchar(20);not null;index"`
-	Content      string  `gorm:"type:text;not null"`
-	Tokens       int     `gorm:"type:int;default:0"`
-	Duration     int     `gorm:"type:int"`
-	Confidence   float32 `gorm:"type:float"`
-	DocumentRefs string  `gorm:"type:text"`
-	Metadata     string  `gorm:"type:text"`
+	ID           string    `gorm:"type:varchar(36);primaryKey"`
+	SessionID    string    `gorm:"type:varchar(36);not null;index"`
+	Role         string    `gorm:"type:varchar(20);not null;index"`
+	Content      string    `gorm:"type:text;not null"`
+	Tokens       int       `gorm:"type:int;default:0"`
+	Duration     int       `gorm:"type:int"`
+	Confidence   float32   `gorm:"type:float"`
+	DocumentRefs string    `gorm:"type:text"`
+	Metadata     string    `gorm:"type:text"`
 	CreatedAt    time.Time `gorm:"type:datetime;autoCreateTime"`
 }
 
@@ -136,10 +136,10 @@ func (m *Manager) GetSession(ctx context.Context, sessionID string) (*Session, e
 // SaveMessage 保存消息
 func (m *Manager) SaveMessage(ctx context.Context, sessionID, role, content string) error {
 	msg := &Message{
-		ID:       generateUUID(),
+		ID:        generateUUID(),
 		SessionID: sessionID,
-		Role:     role,
-		Content:  content,
+		Role:      role,
+		Content:   content,
 		CreatedAt: time.Now(),
 	}
 
@@ -161,13 +161,13 @@ func (m *Manager) SaveMessage(ctx context.Context, sessionID, role, content stri
 func (m *Manager) SaveMessageWithDuration(ctx context.Context, sessionID, role, content string, duration int, confidence float32, documentRefs string) error {
 	msg := &Message{
 		ID:           generateUUID(),
-		SessionID:     sessionID,
-		Role:          role,
-		Content:       content,
-		Duration:       duration,
-		Confidence:     confidence,
-		DocumentRefs:   documentRefs,
-		CreatedAt:      time.Now(),
+		SessionID:    sessionID,
+		Role:         role,
+		Content:      content,
+		Duration:     duration,
+		Confidence:   confidence,
+		DocumentRefs: documentRefs,
+		CreatedAt:    time.Now(),
 	}
 
 	if err := m.db.WithContext(ctx).Create(msg).Error; err != nil {
@@ -315,6 +315,77 @@ func (m *Manager) GetMessagesBySession(ctx context.Context, sessionID string) ([
 		return nil, fmt.Errorf("failed to get session messages: %w", err)
 	}
 	return messages, nil
+}
+
+// GetSessionStats 获取会话统计
+func (m *Manager) GetSessionStats(ctx context.Context) (map[string]interface{}, error) {
+	var totalSessions int64
+	var activeSessions int64
+	var closedSessions int64
+	now := time.Now()
+
+	m.db.WithContext(ctx).Model(&Session{}).Count(&totalSessions)
+	m.db.WithContext(ctx).Model(&Session{}).Where("status = ?", "active").Count(&activeSessions)
+	m.db.WithContext(ctx).Model(&Session{}).Where("status = ?", "closed").Count(&closedSessions)
+
+	var avgDuration float64
+	m.db.WithContext(ctx).Model(&Message{}).
+		Select("AVG(duration) as avg_duration").
+		Where("duration > 0").
+		Scan(&avgDuration)
+
+	var totalMessages int64
+	m.db.WithContext(ctx).Model(&Message{}).Count(&totalMessages)
+
+	return map[string]interface{}{
+		"total_sessions":    totalSessions,
+		"active_sessions":   activeSessions,
+		"closed_sessions":   closedSessions,
+		"total_messages":    totalMessages,
+		"avg_response_time": avgDuration,
+		"timestamp":         now,
+	}, nil
+}
+
+// GetAgentStats 获取坐席统计
+func (m *Manager) GetAgentStats(ctx context.Context) (map[string]interface{}, error) {
+	var assignedSessions int64
+
+	m.db.WithContext(ctx).Model(&Session{}).Where("assigned_to IS NOT NULL AND assigned_to > 0").Count(&assignedSessions)
+
+	return map[string]interface{}{
+		"total_assigned": assignedSessions,
+	}, nil
+}
+
+// GetTodayStats 获取今日统计
+func (m *Manager) GetTodayStats(ctx context.Context) (map[string]interface{}, error) {
+	today := time.Now().Format("2006-01-02")
+	startOfDay, _ := time.Parse("2006-01-02", today)
+
+	var todaySessions int64
+	var todayMessages int64
+
+	m.db.WithContext(ctx).Model(&Session{}).
+		Where("created_at >= ?", startOfDay).
+		Count(&todaySessions)
+
+	m.db.WithContext(ctx).Model(&Message{}).
+		Where("created_at >= ?", startOfDay).
+		Count(&todayMessages)
+
+	var avgDuration float64
+	m.db.WithContext(ctx).Model(&Message{}).
+		Select("AVG(duration) as avg_duration").
+		Where("duration > 0 AND created_at >= ?", startOfDay).
+		Scan(&avgDuration)
+
+	return map[string]interface{}{
+		"date":              today,
+		"sessions_today":    todaySessions,
+		"messages_today":    todayMessages,
+		"avg_response_time": avgDuration,
+	}, nil
 }
 
 // generateUUID 生成UUID

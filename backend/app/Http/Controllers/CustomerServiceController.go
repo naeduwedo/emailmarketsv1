@@ -148,7 +148,14 @@ func (c *CustomerServiceController) GetHistory(ctx context.Context, hCtx *app.Re
 		return
 	}
 
-	messages := []map[string]interface{}{}
+	messages, err := c.engine.GetConversationHistory(ctx, sessionID, 50)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "failed to get history: " + err.Error(),
+		})
+		return
+	}
 
 	hCtx.JSON(200, map[string]interface{}{
 		"success": true,
@@ -157,7 +164,10 @@ func (c *CustomerServiceController) GetHistory(ctx context.Context, hCtx *app.Re
 }
 
 func (c *CustomerServiceController) GetStatus(ctx context.Context, hCtx *app.RequestContext) {
-	stats := c.engine.GetEngineStats()
+	stats, err := c.engine.GetStats(ctx)
+	if err != nil {
+		stats = c.engine.GetEngineStats()
+	}
 
 	hCtx.JSON(200, map[string]interface{}{
 		"success": true,
@@ -371,7 +381,102 @@ func (c *CustomerServiceController) IndexDocument(ctx context.Context, hCtx *app
 
 	hCtx.JSON(200, map[string]interface{}{
 		"success": true,
-		"message": "document indexed",
+		"message": "document indexed successfully",
+	})
+}
+
+func (c *CustomerServiceController) IndexAllDocuments(ctx context.Context, hCtx *app.RequestContext) {
+	count, err := c.engine.IndexAllDocuments(ctx)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("indexed %d documents", count),
+		"count":   count,
+	})
+}
+
+func (c *CustomerServiceController) KBSearch(ctx context.Context, hCtx *app.RequestContext) {
+	query := hCtx.Query("q")
+	if query == "" {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "query parameter 'q' is required",
+		})
+		return
+	}
+
+	topK, _ := strconv.Atoi(hCtx.Query("topk"))
+	if topK <= 0 || topK > 20 {
+		topK = 5
+	}
+
+	docs, err := c.engine.SearchKB(ctx, query, topK)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"query":  query,
+			"count":  len(docs),
+			"result": docs,
+		},
+	})
+}
+
+func (c *CustomerServiceController) AskKB(ctx context.Context, hCtx *app.RequestContext) {
+	var req struct {
+		Question string `json:"question"`
+		TopK     int    `json:"topk"`
+	}
+
+	if err := hCtx.BindJSON(&req); err != nil {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "invalid request: " + err.Error(),
+		})
+		return
+	}
+
+	if req.Question == "" {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "question is required",
+		})
+		return
+	}
+
+	if req.TopK <= 0 || req.TopK > 10 {
+		req.TopK = 5
+	}
+
+	answer, sources, err := c.engine.AskWithKB(ctx, req.Question, req.TopK)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"answer":  answer,
+			"sources": sources,
+		},
 	})
 }
 

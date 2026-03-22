@@ -415,9 +415,9 @@ const loadAgents = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success) {
-      agents.value = response.data.data.agents || []
-      totalAgents.value = response.data.data.total || 0
+    if (response.success) {
+      agents.value = response.data?.agents || []
+      totalAgents.value = response.data?.total || 0
     }
   } catch (error: any) {
     console.error('Load agents error:', error)
@@ -439,9 +439,9 @@ const loadSessions = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success) {
-      sessions.value = response.data.data.sessions || []
-      totalSessions.value = response.data.data.total || 0
+    if (response.success) {
+      sessions.value = response.data?.sessions || []
+      totalSessions.value = response.data?.total || 0
     }
   } catch (error: any) {
     console.error('Load sessions error:', error)
@@ -457,13 +457,13 @@ const loadCSSStatus = async () => {
       headers: getAuthHeaders()
     })
 
-    if (response.data.success) {
+    if (response.success) {
       stats.value = {
-        total_sessions: response.data.data.total_sessions || 0,
-        active_sessions: response.data.data.active_sessions || 0,
-        completed_sessions: response.data.data.completed_sessions || 0,
-        avg_response_time: response.data.data.avg_response_time || 0,
-        satisfaction: response.data.data.satisfaction || 0
+        total_sessions: response.data?.total_sessions || 0,
+        active_sessions: response.data?.active_sessions || 0,
+        completed_sessions: response.data?.closed_sessions || 0,
+        avg_response_time: response.data?.avg_response_time || 0,
+        messages_today: response.data?.messages_today || 0
       }
     }
   } catch (error) {
@@ -476,8 +476,8 @@ const loadAgentSessions = async (agentId: number) => {
     const response = await axios.get(`${API_BASE_URL}/api/css/sessions?agent_id=${agentId}`, {
       headers: getAuthHeaders()
     })
-    if (response.data.success) {
-      return response.data.data.sessions || []
+    if (response.success) {
+      return response.data?.sessions || []
     }
     return []
   } catch (error) {
@@ -561,9 +561,9 @@ const viewSession = async (session: CSSSession) => {
     const response = await axios.get(`${API_BASE_URL}/api/css/sessions/${session.id}`, {
       headers: getAuthHeaders()
     })
-    if (response.data.success) {
-      currentSession.value = response.data.data.session
-      sessionMessages.value = response.data.data.messages || []
+    if (response.success) {
+      currentSession.value = response.data?.session
+      sessionMessages.value = response.data?.messages || []
       sessionDialogVisible.value = true
     }
   } catch (error: any) {
@@ -648,8 +648,8 @@ const loadSettings = async () => {
     const response = await axios.get(`${API_BASE_URL}/api/css/status`, {
       headers: getAuthHeaders()
     })
-    if (response.data.success && response.data.data.engine) {
-      const engine = response.data.data.engine
+    if (response.success && response.data?.engine) {
+      const engine = response.data.engine
       cssSettings.value = {
         default_model: engine.default_model || 'minimax-m2.7:cloud',
         temperature: engine.temperature || 0.7,

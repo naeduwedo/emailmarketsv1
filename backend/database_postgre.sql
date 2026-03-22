@@ -487,6 +487,7 @@ CREATE TABLE kb_documents (
 CREATE INDEX idx_kb_documents_category ON kb_documents(category);
 CREATE INDEX idx_kb_documents_status ON kb_documents(status);
 CREATE INDEX idx_kb_documents_created_by ON kb_documents(created_by);
+CREATE INDEX idx_kb_documents_created_at ON kb_documents(created_at);
 
 -- KB Chunks table
 CREATE TABLE kb_chunks (
@@ -498,19 +499,18 @@ CREATE TABLE kb_chunks (
     token_count INTEGER DEFAULT 0,
     metadata TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_kb_chunks_document FOREIGN KEY (document_id) REFERENCES kb_documents(id)
+    CONSTRAINT fk_kb_chunks_document FOREIGN KEY (document_id) REFERENCES kb_documents(id) ON DELETE CASCADE
 );
 CREATE INDEX idx_kb_chunks_document_id ON kb_chunks(document_id);
+CREATE INDEX idx_kb_chunks_created_at ON kb_chunks(created_at);
 
 -- CS Agents table
 CREATE TABLE cs_agents (
     id BIGSERIAL PRIMARY KEY,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    user_id BIGINT,
+    user_id BIGINT NOT NULL UNIQUE,
     nickname VARCHAR(100),
     avatar TEXT,
-    status VARCHAR(20) DEFAULT 'online',
+    status VARCHAR(20) DEFAULT 'offline',
     max_concurrent INTEGER DEFAULT 5,
     current_sessions INTEGER DEFAULT 0,
     stats TEXT

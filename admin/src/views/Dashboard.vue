@@ -224,8 +224,8 @@ const fetchDashboardData = async () => {
       }
     })
 
-    if (response.data.success && response.data.data) {
-      const data = response.data.data
+    if (response.success && response.data) {
+      const data = response.data
 
       stats.value = [
         {

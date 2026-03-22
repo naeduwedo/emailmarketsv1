@@ -178,13 +178,15 @@ const loadUsers = async () => {
       }
     })
 
-    if (response.data.success) {
-      users.value = response.data.data || []
-      totalUsers.value = response.data.meta?.total || 0
+    if (response.success) {
+      users.value = response.data || []
+      totalUsers.value = response.meta?.total || 0
+    } else {
+      ElMessage.error(response.error || '加载用户数据失败')
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading users:', error)
-    ElMessage.error('加载用户数据失败')
+    ElMessage.error(error.response?.data?.error || '加载用户数据失败')
   } finally {
     loading.value = false
   }

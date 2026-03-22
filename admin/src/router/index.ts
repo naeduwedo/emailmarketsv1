@@ -62,6 +62,12 @@ const routes: Array<RouteRecordRaw> = [
                 meta: { title: '客服管理', icon: 'Headset' }
             },
             {
+                path: 'live-monitor',
+                name: 'LiveMonitor',
+                component: () => import('../views/LiveMonitor.vue'),
+                meta: { title: '监控大屏', icon: 'DataLine' }
+            },
+            {
                 path: 'knowledgebase',
                 name: 'KnowledgeBase',
                 component: () => import('../views/KnowledgeBase.vue'),

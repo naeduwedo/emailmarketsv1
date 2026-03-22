@@ -85,6 +85,9 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import { User, Lock, TrendCharts, Wallet, ChatDotRound, Setting } from '@element-plus/icons-vue'
+import axios from 'axios'
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -105,17 +108,25 @@ const features = ref([
 
 const handleLogin = async () => {
   loading.value = true
-  // Mock login
-  setTimeout(() => {
-    if (form.value.username === 'admin' && form.value.password === 'admin') {
-      userStore.login({ username: 'admin', role: 'admin' }, 'mock-token')
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/login`, {
+      username_or_email: form.value.username,
+      password: form.value.password
+    })
+
+    if (response.data.success && response.data.token) {
+      userStore.login({ username: form.value.username, role: 'admin' }, response.data.token)
       ElMessage.success('Login successful')
       router.push('/')
     } else {
-      ElMessage.error('Invalid credentials (try admin/admin)')
+      ElMessage.error(response.data.error || 'Invalid credentials')
     }
+  } catch (error: any) {
+    console.error('Login error:', error)
+    ElMessage.error(error.response?.data?.error || 'Login failed')
+  } finally {
     loading.value = false
-  }, 1000)
+  }
 }
 </script>
 
