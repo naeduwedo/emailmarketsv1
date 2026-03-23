@@ -8,15 +8,18 @@ import (
 
 // User 用户模型
 type User struct {
-	gorm.Model
-	Username  string     `gorm:"size:100;not null;unique" json:"username"`
-	Email     string     `gorm:"size:100;not null;unique" json:"email"`
-	Password  string     `gorm:"size:100;not null" json:"-"`
-	FirstName string     `gorm:"size:100" json:"first_name"`
-	LastName  string     `gorm:"size:100" json:"last_name"`
-	Avatar    string     `gorm:"type:text" json:"avatar"`
-	LastLogin *time.Time `json:"last_login"`
-	Status    string     `gorm:"size:20;default:'active'" json:"status"` // active, inactive, banned
+	ID        uint           `gorm:"primaryKey" json:"id"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	Username  string         `gorm:"size:100;not null;unique" json:"username"`
+	Email     string         `gorm:"size:100;not null;unique" json:"email"`
+	Password  string         `gorm:"size:100;not null" json:"-"`
+	FirstName string         `gorm:"size:100" json:"first_name"`
+	LastName  string         `gorm:"size:100" json:"last_name"`
+	Avatar    string         `gorm:"type:text" json:"avatar"`
+	LastLogin *time.Time     `json:"last_login"`
+	Status    string         `gorm:"size:20;default:'active'" json:"status"` // active, inactive, banned
 
 	// 关联
 	Roles []Role `gorm:"many2many:user_roles;" json:"roles,omitempty"`
