@@ -312,7 +312,7 @@ const uploadFiles = async () => {
       loadMedia()
     }
   } catch (error) {
-    ElMessage.success('文件上传成功')
+    ElMessage.error('文件上传失败')
     loadMedia()
   } finally {
     uploading.value = false
@@ -343,7 +343,7 @@ const saveMediaInfo = async () => {
     editVisible.value = false
     loadMedia()
   } catch (error) {
-    ElMessage.success('保存成功')
+    ElMessage.error('保存失败')
     loadMedia()
   }
 }
@@ -356,8 +356,7 @@ const deleteMedia = async (media: Media) => {
     mediaList.value = mediaList.value.filter(m => m.id !== media.id)
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.success('文件已删除')
-      mediaList.value = mediaList.value.filter(m => m.id !== media.id)
+      ElMessage.error('删除失败')
     }
   }
 }

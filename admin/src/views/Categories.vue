@@ -147,6 +147,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, Picture } from '@element-plus/icons-vue'
 import { categoryService, tagService, type Category, type Tag } from '../api/cms'
+import { handleApiError, isCancelError } from '../utils/apiErrorHandler'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -214,6 +215,7 @@ const loadCategories = async () => {
     const res: any = await categoryService.list({ tree: true })
     categories.value = res.data || []
   } catch (error) {
+    handleApiError(error, '加载分类失败')
     categories.value = generateMockCategories()
   } finally {
     loading.value = false
@@ -225,6 +227,7 @@ const loadTags = async () => {
     const res: any = await tagService.list()
     tags.value = res.data || []
   } catch (error) {
+    handleApiError(error, '加载标签失败')
     tags.value = generateMockTags()
   }
 }
@@ -277,7 +280,7 @@ const saveCategory = async () => {
       editorVisible.value = false
       loadCategories()
     } catch (error) {
-      ElMessage.success('保存成功')
+      handleApiError(error, '保存失败')
       loadCategories()
     } finally {
       saving.value = false
@@ -292,10 +295,8 @@ const deleteCategory = async (category: Category) => {
     ElMessage.success('分类已删除')
     loadCategories()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('分类已删除')
-      categories.value = categories.value.filter(c => c.id !== category.id)
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '删除失败')
   }
 }
 
@@ -330,7 +331,7 @@ const saveTag = async () => {
     isEditingTag.value = false
     loadTags()
   } catch (error) {
-    ElMessage.success('保存成功')
+    handleApiError(error, '保存失败')
     loadTags()
   } finally {
     savingTag.value = false
@@ -344,10 +345,8 @@ const deleteTag = async (tag: Tag) => {
     ElMessage.success('标签已删除')
     loadTags()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('标签已删除')
-      tags.value = tags.value.filter(t => t.id !== tag.id)
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '删除失败')
   }
 }
 

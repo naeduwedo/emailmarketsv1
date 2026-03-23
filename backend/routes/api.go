@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -71,6 +72,15 @@ func APIRoutes(app *framework.Application) {
 	exController := controllers.NewExchangeController(mdService)
 
 	app.RegisterRoutes(func(r *framework.Router) {
+		// Health Check
+		r.GET("/health", func(ctx context.Context, c *framework.RequestContext) {
+			c.JSON(200, map[string]interface{}{
+				"status":  "healthy",
+				"service": "aidecms",
+				"version": "1.0.0",
+			})
+		})
+
 		// SEO
 		r.GET("/sitemap.xml", adapters.HertzToFramework(seoController.Sitemap))
 		r.GET("/sitemap-posts.xml", adapters.HertzToFramework(seoController.PostsSitemap))
@@ -231,10 +241,12 @@ func APIRoutes(app *framework.Application) {
 		{
 			authGroup.GET("/profile", userController.Profile)
 			authGroup.PUT("/profile", userController.UpdateProfile)
+			authGroup.POST("/change-password", userController.ChangePassword)
+			authGroup.POST("/refresh-token", userController.RefreshToken)
 		}
 
-		// CMS Admin
-		cmsGroup := r.Group("/api/cms", middleware.JWTMiddleware())
+		// CMS Admin - 需要JWT认证和Admin角色
+		cmsGroup := r.Group("/api/cms", middleware.JWTMiddleware(), middleware.AdminRequired())
 		{
 			cmsGroup.GET("/dashboard", adapters.HertzToFramework(dashboardController.GetDashboard))
 			cmsGroup.GET("/users", adapters.ControllerToFramework(userController.List))

@@ -62,6 +62,12 @@ type UpdateUserRequest struct {
 	Status    string `json:"status"`
 }
 
+// 修改密码请求
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required,min=6"`
+}
+
 // Register 用户注册
 func (c *UserController) Register(ctx context.Context, reqCtx *framework.RequestContext) {
 	var req RegisterRequest
@@ -133,9 +139,16 @@ func (c *UserController) Profile(ctx context.Context, reqCtx *framework.RequestC
 		})
 		return
 	}
+	uid, ok := userID.(uint)
+	if !ok {
+		reqCtx.JSON(401, map[string]interface{}{
+			"error": "无效的用户ID",
+		})
+		return
+	}
 
 	// 获取用户信息
-	user, err := c.UserService.GetUserByID(userID.(uint))
+	user, err := c.UserService.GetUserByID(uid)
 	if err != nil {
 		reqCtx.JSON(404, map[string]interface{}{
 			"error": "用户不存在",
@@ -159,6 +172,13 @@ func (c *UserController) UpdateProfile(ctx context.Context, reqCtx *framework.Re
 		})
 		return
 	}
+	uid, ok := userID.(uint)
+	if !ok {
+		reqCtx.JSON(401, map[string]interface{}{
+			"error": "无效的用户ID",
+		})
+		return
+	}
 
 	var req UpdateProfileRequest
 	if err := reqCtx.BindJSON(&req); err != nil {
@@ -169,7 +189,7 @@ func (c *UserController) UpdateProfile(ctx context.Context, reqCtx *framework.Re
 	}
 
 	// 更新用户资料
-	user, err := c.UserService.UpdateProfile(userID.(uint), req.FirstName, req.LastName, req.Avatar)
+	user, err := c.UserService.UpdateProfile(uid, req.FirstName, req.LastName, req.Avatar)
 	if err != nil {
 		reqCtx.JSON(500, map[string]interface{}{
 			"error": "更新资料失败",
@@ -299,6 +319,102 @@ func (c *UserController) Delete(ctx context.Context, reqCtx *framework.RequestCo
 	reqCtx.JSON(200, map[string]interface{}{
 		"success": true,
 		"message": "User deleted successfully",
+	})
+}
+
+// ChangePassword 修改密码
+func (c *UserController) ChangePassword(ctx context.Context, reqCtx *framework.RequestContext) {
+	userID, exists := reqCtx.Get("user_id")
+	if !exists {
+		reqCtx.JSON(401, map[string]interface{}{
+			"error": "未授权",
+		})
+		return
+	}
+	uid, ok := userID.(uint)
+	if !ok {
+		reqCtx.JSON(401, map[string]interface{}{
+			"error": "无效的用户ID",
+		})
+		return
+	}
+
+	var req ChangePasswordRequest
+	if err := reqCtx.BindJSON(&req); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": "无效的请求数据",
+		})
+		return
+	}
+
+	user, err := c.UserService.GetUserByID(uid)
+	if err != nil {
+		reqCtx.JSON(404, map[string]interface{}{
+			"error": "用户不存在",
+		})
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.CurrentPassword)); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": "当前密码错误",
+		})
+		return
+	}
+
+	if err := c.UserService.ValidatePasswordStrength(req.NewPassword); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		reqCtx.JSON(500, map[string]interface{}{
+			"error": "密码加密失败",
+		})
+		return
+	}
+
+	if err := c.UserService.UpdatePassword(uid, string(newHash)); err != nil {
+		reqCtx.JSON(500, map[string]interface{}{
+			"error": "密码更新失败",
+		})
+		return
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "密码修改成功",
+	})
+}
+
+// RefreshToken 刷新访问令牌
+func (c *UserController) RefreshToken(ctx context.Context, reqCtx *framework.RequestContext) {
+	var req struct {
+		RefreshToken string `json:"refresh_token" binding:"required"`
+	}
+
+	if err := reqCtx.BindJSON(&req); err != nil {
+		reqCtx.JSON(400, map[string]interface{}{
+			"error": "无效的请求数据",
+		})
+		return
+	}
+
+	accessToken, newRefreshToken, err := c.UserService.RefreshToken(req.RefreshToken)
+	if err != nil {
+		reqCtx.JSON(401, map[string]interface{}{
+			"error": "刷新令牌无效: " + err.Error(),
+		})
+		return
+	}
+
+	reqCtx.JSON(200, map[string]interface{}{
+		"success":       true,
+		"token":         accessToken,
+		"refresh_token": newRefreshToken,
 	})
 }
 

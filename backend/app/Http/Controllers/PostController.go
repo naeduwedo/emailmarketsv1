@@ -80,7 +80,16 @@ func (c *PostController) Create(ctx context.Context, hCtx *app.RequestContext) {
 	}
 
 	// 获取当前用户ID（从JWT中间件设置）
-	userID, _ := hCtx.Get("user_id")
+	userID, exists := hCtx.Get("user_id")
+	if !exists {
+		response.Unauthorized(hCtx, "未授权")
+		return
+	}
+	uid, ok := userID.(uint)
+	if !ok {
+		response.Unauthorized(hCtx, "无效的用户ID")
+		return
+	}
 
 	// 生成slug
 	postSlug := slug.Make(req.Title)
@@ -92,7 +101,7 @@ func (c *PostController) Create(ctx context.Context, hCtx *app.RequestContext) {
 		Excerpt:         req.Excerpt,
 		FeaturedImage:   req.FeaturedImage,
 		Status:          req.Status,
-		AuthorID:        userID.(uint),
+		AuthorID:        uid,
 		CategoryID:      req.CategoryID,
 		MetaTitle:       req.MetaTitle,
 		MetaDescription: req.MetaDescription,

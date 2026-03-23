@@ -33,6 +33,7 @@ type UserProfile struct {
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	LastLogin *time.Time `json:"last_login"`
+	Roles     []Role     `json:"roles,omitempty"`
 }
 
 // ToProfile 将用户模型转换为用户资料
@@ -47,6 +48,7 @@ func (u *User) ToProfile() UserProfile {
 		CreatedAt: u.CreatedAt,
 		UpdatedAt: u.UpdatedAt,
 		LastLogin: u.LastLogin,
+		Roles:     u.Roles,
 	}
 }
 

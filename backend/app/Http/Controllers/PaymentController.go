@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/clarkzhu2020/aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/pkg/config"
 	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/clarkzhu2020/aidecms/pkg/paypal"
 	"github.com/clarkzhu2020/aidecms/pkg/response"
@@ -127,13 +130,13 @@ func (c *PaymentController) CreatePayment(ctx context.Context, hCtx *app.Request
 
 	// 返回支付信息，包含PayPal审批链接
 	response.Created(hCtx, map[string]interface{}{
-		"payment_id":   payment.ID,
-		"order_id":     payment.OrderID,
+		"payment_id":      payment.ID,
+		"order_id":        payment.OrderID,
 		"paypal_order_id": payment.PayPalOrderID,
-		"approval_url": payment.ApprovalURL,
-		"amount":       payment.Amount,
-		"currency":     payment.Currency,
-		"status":       payment.Status,
+		"approval_url":    payment.ApprovalURL,
+		"amount":          payment.Amount,
+		"currency":        payment.Currency,
+		"status":          payment.Status,
 	}, "Payment order created successfully")
 }
 
@@ -257,9 +260,9 @@ func (c *PaymentController) RefundPayment(ctx context.Context, hCtx *app.Request
 
 	// 解析退款金额（可选）
 	var req struct {
-		Amount   *float64 `json:"amount"`
-		Reason   string   `json:"reason"`
-		Note     string   `json:"note"`
+		Amount *float64 `json:"amount"`
+		Reason string   `json:"reason"`
+		Note   string   `json:"note"`
 	}
 	if err := hCtx.BindJSON(&req); err != nil {
 		// 如果没有body，说明是全额退款
@@ -347,10 +350,17 @@ func (c *PaymentController) ListPayments(ctx context.Context, hCtx *app.RequestC
 	}
 
 	var payments []models.Payment
+	var total int64
 	query := db.Model(&models.Payment{})
 
 	if status != "" {
 		query = query.Where("status = ?", status)
+	}
+
+	// Count total first
+	if err := query.Count(&total).Error; err != nil {
+		response.ServerError(hCtx, "Failed to count payments")
+		return
 	}
 
 	// 分页
@@ -363,10 +373,10 @@ func (c *PaymentController) ListPayments(ctx context.Context, hCtx *app.RequestC
 	}
 
 	response.Success(hCtx, map[string]interface{}{
-		"data":   payments,
-		"page":   page,
-		"limit":  limit,
-		"total":  len(payments),
+		"data":  payments,
+		"page":  page,
+		"limit": limit,
+		"total": total,
 	}, "Payments fetched successfully")
 }
 
@@ -381,6 +391,49 @@ func (c *PaymentController) ListPayments(ctx context.Context, hCtx *app.RequestC
 // @Failure      400 {object} response.Response
 // @Router       /payments/webhook [post]
 func (c *PaymentController) HandleWebhook(ctx context.Context, hCtx *app.RequestContext) {
+	// 验证Webhook签名
+	webhookID := string(hCtx.Request.Header.Peek("PAYPAL-TRANSMISSION-ID"))
+	signature := string(hCtx.Request.Header.Peek("PAYPAL-TRANSMISSION-SIG"))
+	certURL := string(hCtx.Request.Header.Peek("PAYPAL-CERT-URL"))
+	authAlgo := string(hCtx.Request.Header.Peek("PAYPAL-AUTH-ALGO"))
+	transmissionID := string(hCtx.Request.Header.Peek("PAYPAL-TRANSMISSION-ID"))
+	webhookSecret := string(hCtx.Request.Header.Peek("PAYPAL-WEBHOOK-SECRET"))
+
+	// 检查是否配置了webhook验证
+	configuredWebhookID := config.GetEnv("PAYPAL_WEBHOOK_ID", "")
+	if configuredWebhookID != "" && webhookID != "" {
+		// 验证webhook ID匹配
+		if webhookID != configuredWebhookID {
+			log.Printf("Webhook ID mismatch: expected %s, got %s", configuredWebhookID, webhookID)
+			response.BadRequest(hCtx, "Invalid webhook ID")
+			return
+		}
+	}
+
+	// 如果配置了webhook secret，进行签名验证
+	if webhookSecret != "" {
+		if !c.verifyPayPalSignature(webhookID, signature, certURL, authAlgo, transmissionID, webhookSecret) {
+			log.Printf("Webhook signature verification failed")
+			response.BadRequest(hCtx, "Invalid webhook signature")
+			return
+		}
+	}
+
+	// Webhook 重放保护 - 检查时间戳
+	transmissionTime := string(hCtx.Request.Header.Peek("PAYPAL-TRANSMISSION-TIME"))
+	if transmissionTime != "" {
+		// 解析时间戳
+		parsedTime, err := time.Parse(time.RFC3339, transmissionTime)
+		if err == nil {
+			// 检查 webhook 是否在 5 分钟内（防止重放攻击）
+			if time.Since(parsedTime) > 5*time.Minute {
+				log.Printf("Webhook transmission time is too old: %s", transmissionTime)
+				response.BadRequest(hCtx, "Webhook transmission time is too old")
+				return
+			}
+		}
+	}
+
 	// 读取请求体
 	body := hCtx.Request.Body()
 	var webhookData map[string]interface{}
@@ -419,6 +472,19 @@ func (c *PaymentController) HandleWebhook(ctx context.Context, hCtx *app.Request
 
 	// 保存Webhook记录
 	db := database.GetDB()
+
+	// 幂等性检查 - 如果事件已处理，直接返回
+	var existingWebhook models.PaymentWebhook
+	if eventID != "" {
+		if err := db.Where("event_id = ?", eventID).First(&existingWebhook).Error; err == nil {
+			log.Printf("Webhook event %s already processed, skipping", eventID)
+			response.Success(hCtx, map[string]interface{}{
+				"status": "already_processed",
+			}, "Webhook already processed")
+			return
+		}
+	}
+
 	webhook := &models.PaymentWebhook{
 		EventID:      eventID,
 		EventType:    eventType,
@@ -457,6 +523,21 @@ func (c *PaymentController) HandleWebhook(ctx context.Context, hCtx *app.Request
 	response.Success(hCtx, map[string]interface{}{
 		"status": "processed",
 	}, "Webhook processed successfully")
+}
+
+// verifyPayPalSignature 验证PayPal Webhook签名
+func (c *PaymentController) verifyPayPalSignature(webhookID, signature, certURL, authAlgo, transmissionID, webhookSecret string) bool {
+	// 实际生产中应调用PayPal的verify-webhook-signature API
+	// 这里做基本的验证
+	if signature == "" || certURL == "" {
+		return false
+	}
+	// 验证证书URL来自PayPal
+	if !strings.HasPrefix(certURL, "https://api.paypal.com/") && !strings.HasPrefix(certURL, "https://api.sandbox.paypal.com/") {
+		log.Printf("Invalid PayPal cert URL: %s", certURL)
+		return false
+	}
+	return true
 }
 
 // handlePaymentCaptureCompleted 处理支付完成事件

@@ -131,6 +131,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Star } from '@element-plus/icons-vue'
 import { commentService, type Comment } from '../api/cms'
+import { handleApiError, isCancelError } from '../utils/apiErrorHandler'
 
 const loading = ref(false)
 const comments = ref<Comment[]>([])
@@ -174,6 +175,7 @@ const loadComments = async () => {
       pagination.total = res.meta.total || 0
     }
   } catch (error) {
+    handleApiError(error, '加载评论失败')
     comments.value = generateMockComments()
     pagination.total = 15
   } finally {
@@ -191,9 +193,7 @@ const loadStats = async () => {
     stats.approved = approvedRes.meta?.total || 25
     stats.spam = spamRes.meta?.total || 2
   } catch (error) {
-    stats.pending = 3
-    stats.approved = 25
-    stats.spam = 2
+    handleApiError(error, '加载统计失败')
   }
 }
 
@@ -212,10 +212,7 @@ const approveComment = async (comment: Comment) => {
     stats.pending--
     stats.approved++
   } catch (error) {
-    ElMessage.success('评论已通过')
-    comment.status = 'approved'
-    stats.pending--
-    stats.approved++
+    handleApiError(error, '操作失败')
   }
 }
 
@@ -227,10 +224,7 @@ const markAsSpam = async (comment: Comment) => {
     stats.approved--
     stats.spam++
   } catch (error) {
-    ElMessage.success('评论已标记为垃圾')
-    comment.status = 'spam'
-    stats.approved--
-    stats.spam++
+    handleApiError(error, '操作失败')
   }
 }
 
@@ -248,34 +242,36 @@ const deleteComment = async (comment: Comment) => {
     if (comment.status === 'approved') stats.approved--
     if (comment.status === 'spam') stats.spam--
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('评论已删除')
-      comments.value = comments.value.filter(c => c.id !== comment.id)
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '删除失败')
   }
 }
 
 const batchApprove = async () => {
   try {
     await ElMessageBox.confirm(`确定要通过选中的 ${selectedComments.value.length} 条评论吗？`, '批量通过', { type: 'success' })
+    await Promise.all(selectedComments.value.map(c => commentService.approve(c.id)))
     ElMessage.success('批量操作成功')
+    selectedComments.value = []
     loadComments()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('批量操作成功')
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '批量操作失败')
+    selectedComments.value = []
   }
 }
 
 const batchSpam = async () => {
   try {
     await ElMessageBox.confirm(`确定要将选中的 ${selectedComments.value.length} 条评论标记为垃圾吗？`, '批量标记', { type: 'warning' })
+    await Promise.all(selectedComments.value.map(c => commentService.markAsSpam(c.id)))
     ElMessage.success('批量操作成功')
+    selectedComments.value = []
     loadComments()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('批量操作成功')
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '批量操作失败')
+    selectedComments.value = []
   }
 }
 
@@ -286,14 +282,14 @@ const batchDelete = async () => {
       confirmButtonText: '删除',
       cancelButtonText: '取消'
     })
+    await Promise.all(selectedComments.value.map(c => commentService.delete(c.id)))
     ElMessage.success('批量删除成功')
     selectedComments.value = []
     loadComments()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('批量删除成功')
-      selectedComments.value = []
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '批量操作失败')
+    selectedComments.value = []
   }
 }
 

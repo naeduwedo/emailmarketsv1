@@ -320,6 +320,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, View, ChatDotRound, MoreFilled, Close, UploadFilled } from '@element-plus/icons-vue'
 import { postService, categoryService, tagService, mediaService, type Post, type Category, type Tag, type Media } from '../api/cms'
+import { handleApiError, isCancelError } from '../utils/apiErrorHandler'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -391,7 +392,8 @@ const loadPosts = async () => {
     if (res.meta) {
       pagination.total = res.meta.total || 0
     }
-  } catch (error: any) {
+  } catch (error) {
+    handleApiError(error, '加载文章失败')
     posts.value = generateMockPosts()
     pagination.total = 50
   } finally {
@@ -404,6 +406,7 @@ const loadCategories = async () => {
     const res: any = await categoryService.list()
     categories.value = res.data || []
   } catch (error) {
+    handleApiError(error, '加载分类失败')
     categories.value = generateMockCategories()
   }
 }
@@ -413,6 +416,7 @@ const loadTags = async () => {
     const res: any = await tagService.list()
     allTags.value = res.data || []
   } catch (error) {
+    handleApiError(error, '加载标签失败')
     allTags.value = generateMockTags()
   }
 }
@@ -425,6 +429,7 @@ const loadMedia = async () => {
       mediaTotal.value = res.meta.total || 0
     }
   } catch (error) {
+    handleApiError(error, '加载媒体失败')
     mediaList.value = []
   }
 }
@@ -512,10 +517,8 @@ const publishPost = async (post: Post) => {
     ElMessage.success('文章已发布')
     loadPosts()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('文章已发布')
-      post.status = 'published'
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '发布失败')
   }
 }
 
@@ -525,8 +528,7 @@ const archivePost = async (post: Post) => {
     ElMessage.success('文章已归档')
     loadPosts()
   } catch (error) {
-    ElMessage.success('文章已归档')
-    post.status = 'archived'
+    handleApiError(error, '归档失败')
   }
 }
 
@@ -541,10 +543,8 @@ const deletePost = async (post: Post) => {
     ElMessage.success('文章已删除')
     loadPosts()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('文章已删除')
-      posts.value = posts.value.filter(p => p.id !== post.id)
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '删除失败')
   }
 }
 
@@ -571,7 +571,7 @@ const uploadMedia = async (options: any) => {
       showMediaPicker.value = false
     }
   } catch (error) {
-    ElMessage.error('上传失败')
+    handleApiError(error, '上传失败')
   }
 }
 

@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import MainLayout from '../layout/MainLayout.vue'
+import { useUserStore } from '../stores/user'
 
 const routes: Array<RouteRecordRaw> = [
     {
@@ -17,61 +19,61 @@ const routes: Array<RouteRecordRaw> = [
                 path: 'dashboard',
                 name: 'Dashboard',
                 component: () => import('../views/Dashboard.vue'),
-                meta: { title: 'Dashboard', icon: 'Odometer' }
+                meta: { title: 'Dashboard', icon: 'Odometer', roles: ['admin', 'editor'] }
             },
             {
                 path: 'users',
                 name: 'Users',
                 component: () => import('../views/Users.vue'),
-                meta: { title: '用户管理', icon: 'User' }
+                meta: { title: '用户管理', icon: 'User', roles: ['admin'] }
             },
             {
                 path: 'posts',
                 name: 'Posts',
                 component: () => import('../views/Posts.vue'),
-                meta: { title: '文章管理', icon: 'Document' }
+                meta: { title: '文章管理', icon: 'Document', roles: ['admin', 'editor', 'author'] }
             },
             {
                 path: 'categories',
                 name: 'Categories',
                 component: () => import('../views/Categories.vue'),
-                meta: { title: '分类/标签', icon: 'Collection' }
+                meta: { title: '分类/标签', icon: 'Collection', roles: ['admin', 'editor'] }
             },
             {
                 path: 'media',
                 name: 'Media',
                 component: () => import('../views/Media.vue'),
-                meta: { title: '媒体库', icon: 'Picture' }
+                meta: { title: '媒体库', icon: 'Picture', roles: ['admin', 'editor'] }
             },
             {
                 path: 'menus',
                 name: 'Menus',
                 component: () => import('../views/Menus.vue'),
-                meta: { title: '菜单管理', icon: 'Menu' }
+                meta: { title: '菜单管理', icon: 'Menu', roles: ['admin'] }
             },
             {
                 path: 'comments',
                 name: 'Comments',
                 component: () => import('../views/Comments.vue'),
-                meta: { title: '评论管理', icon: 'ChatDotRound' }
+                meta: { title: '评论管理', icon: 'ChatDotRound', roles: ['admin', 'editor', 'moderator'] }
             },
             {
                 path: 'customerservice',
                 name: 'CustomerService',
                 component: () => import('../views/CustomerService.vue'),
-                meta: { title: '客服管理', icon: 'Headset' }
+                meta: { title: '客服管理', icon: 'Headset', roles: ['admin', 'support'] }
             },
             {
                 path: 'live-monitor',
                 name: 'LiveMonitor',
                 component: () => import('../views/LiveMonitor.vue'),
-                meta: { title: '监控大屏', icon: 'DataLine' }
+                meta: { title: '监控大屏', icon: 'DataLine', roles: ['admin'] }
             },
             {
                 path: 'knowledgebase',
                 name: 'KnowledgeBase',
                 component: () => import('../views/KnowledgeBase.vue'),
-                meta: { title: '知识库', icon: 'Books' }
+                meta: { title: '知识库', icon: 'Books', roles: ['admin', 'editor', 'author'] }
             },
             {
                 path: 'profile',
@@ -83,12 +85,12 @@ const routes: Array<RouteRecordRaw> = [
                 path: 'settings',
                 name: 'Settings',
                 component: () => import('../views/AdminSettings.vue'),
-                meta: { title: '系统设置', icon: 'Setting' }
+                meta: { title: '系统设置', icon: 'Setting', roles: ['admin'] }
             },
             {
                 path: 'web3',
                 name: 'Web3',
-                meta: { title: 'Web3', icon: 'Wallet' },
+                meta: { title: 'Web3', icon: 'Wallet', roles: ['admin'] },
                 children: [
                     {
                         path: 'wallet',
@@ -114,12 +116,29 @@ const router = createRouter({
 })
 
 router.beforeEach((to, _from, next) => {
-    const isAuthenticated = localStorage.getItem('token')
+    const userStore = useUserStore()
+    const isAuthenticated = !!localStorage.getItem('token')
+    
     if (to.path !== '/login' && !isAuthenticated) {
         next('/login')
-    } else {
-        next()
+        return
     }
+    
+    if (to.path === '/login' && isAuthenticated) {
+        next('/dashboard')
+        return
+    }
+    
+    if (to.meta.roles) {
+        const requiredRoles = to.meta.roles as string[]
+        if (!userStore.isAdmin && !requiredRoles.some(role => userStore.hasRole(role))) {
+            ElMessage.error('您没有权限访问该页面')
+            next('/dashboard')
+            return
+        }
+    }
+    
+    next()
 })
 
 export default router

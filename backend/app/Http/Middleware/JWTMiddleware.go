@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/clarkzhu2020/aidecms/internal/app/services"
+	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/clarkzhu2020/aidecms/pkg/framework"
 )
 
@@ -50,6 +51,60 @@ func JWTMiddleware() framework.HandlerFunc {
 		reqCtx.Set("user_id", userID)
 
 		// 继续处理请求
+		reqCtx.Next(ctx)
+	}
+}
+
+// AdminRequired 中间件 - 要求用户具有管理员角色
+func AdminRequired() framework.HandlerFunc {
+	return func(ctx context.Context, reqCtx *framework.RequestContext) {
+		userID, exists := reqCtx.Get("user_id")
+		if !exists {
+			reqCtx.JSON(401, map[string]interface{}{
+				"error": "未授权",
+			})
+			reqCtx.Abort()
+			return
+		}
+
+		uid, ok := userID.(uint)
+		if !ok {
+			reqCtx.JSON(401, map[string]interface{}{
+				"error": "无效的用户ID",
+			})
+			reqCtx.Abort()
+			return
+		}
+
+		db := database.GetDB()
+		var user struct {
+			ID uint
+		}
+
+		if err := db.Table("users").Select("id").Where("id = ?", uid).First(&user).Error; err != nil {
+			reqCtx.JSON(401, map[string]interface{}{
+				"error": "用户不存在",
+			})
+			reqCtx.Abort()
+			return
+		}
+
+		// 检查用户是否有admin或super_admin角色
+		var count int64
+		db.Table("users").
+			Joins("JOIN user_roles ur ON users.id = ur.user_id").
+			Joins("JOIN roles r ON ur.role_id = r.id").
+			Where("users.id = ? AND r.name IN ('admin', 'super_admin')", uid).
+			Count(&count)
+
+		if count == 0 {
+			reqCtx.JSON(403, map[string]interface{}{
+				"error": "需要管理员权限",
+			})
+			reqCtx.Abort()
+			return
+		}
+
 		reqCtx.Next(ctx)
 	}
 }

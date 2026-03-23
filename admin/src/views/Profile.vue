@@ -130,8 +130,11 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
+import axios from 'axios'
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 const userStore = useUserStore()
+const saving = ref(false)
 
 const profileForm = ref({
   username: '',
@@ -163,31 +166,61 @@ onMounted(() => {
   loadProfile()
 })
 
-const loadProfile = () => {
-  const user = userStore.user
-  if (user) {
+const loadProfile = async () => {
+  try {
+    const token = localStorage.getItem('token')
+    const response = await axios.get(`${API_BASE_URL}/api/user/profile`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    const userData = response.data.user || response.data
     profileForm.value = {
-      username: user.username || '',
-      email: user.email || '',
-      firstName: user.first_name || '',
-      lastName: user.last_name || '',
-      avatar: user.avatar || ''
+      username: userData.username || '',
+      email: userData.email || '',
+      firstName: userData.first_name || '',
+      lastName: userData.last_name || '',
+      avatar: userData.avatar || ''
+    }
+    stats.value = {
+      registeredAt: userData.created_at ? new Date(userData.created_at).toLocaleDateString('zh-CN') : '-',
+      lastLogin: userData.last_login ? new Date(userData.last_login).toLocaleString('zh-CN') : '-',
+      postCount: userData.post_count || 0,
+      commentCount: userData.comment_count || 0
+    }
+  } catch (error) {
+    const user = userStore.user
+    if (user) {
+      profileForm.value = {
+        username: user.username || '',
+        email: user.email || '',
+        firstName: user.first_name || '',
+        lastName: user.last_name || '',
+        avatar: user.avatar || ''
+      }
     }
   }
-  
-  stats.value = {
-    registeredAt: '2024-01-15',
-    lastLogin: new Date().toLocaleString('zh-CN'),
-    postCount: 12,
-    commentCount: 45
+}
+
+const saveProfile = async () => {
+  saving.value = true
+  try {
+    const token = localStorage.getItem('token')
+    await axios.put(`${API_BASE_URL}/api/user/profile`, {
+      first_name: profileForm.value.firstName,
+      last_name: profileForm.value.lastName,
+      avatar: profileForm.value.avatar
+    }, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    userStore.login({ ...userStore.user, ...profileForm.value }, userStore.token)
+    ElMessage.success('个人资料保存成功')
+  } catch (error) {
+    ElMessage.error('保存失败')
+  } finally {
+    saving.value = false
   }
 }
 
-const saveProfile = () => {
-  ElMessage.success('个人资料保存成功')
-}
-
-const changePassword = () => {
+const changePassword = async () => {
   if (!passwordForm.value.currentPassword) {
     ElMessage.error('请输入当前密码')
     return
@@ -204,16 +237,31 @@ const changePassword = () => {
     ElMessage.error('密码长度至少6位')
     return
   }
-  ElMessage.success('密码修改成功')
-  passwordForm.value = {
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
+  try {
+    const token = localStorage.getItem('token')
+    await axios.post(`${API_BASE_URL}/api/user/change-password`, {
+      current_password: passwordForm.value.currentPassword,
+      new_password: passwordForm.value.newPassword
+    }, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    ElMessage.success('密码修改成功')
+    passwordForm.value = {
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    }
+  } catch (error) {
+    ElMessage.error('密码修改失败')
   }
 }
 
 const handleAvatarSuccess = (response: any) => {
-  profileForm.value.avatar = URL.createObjectURL(response.raw)
+  if (response.url) {
+    profileForm.value.avatar = response.url
+  } else if (response.data && response.data.url) {
+    profileForm.value.avatar = response.data.url
+  }
 }
 
 const beforeAvatarUpload = (rawFile: any) => {

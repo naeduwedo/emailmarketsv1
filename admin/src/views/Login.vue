@@ -16,21 +16,20 @@
           <p class="subtitle">Sign in to your account</p>
         </div>
 
-        <el-form :model="form" class="login-form" @submit.prevent="handleLogin">
-          <el-form-item>
+        <el-form :model="form" :rules="rules" ref="formRef" class="login-form" @submit.prevent="handleLogin">
+          <el-form-item prop="username">
             <el-input
               v-model="form.username"
-              placeholder="Username"
+              placeholder="Username or Email"
               size="large"
-              :prefix-icon="User"
             >
               <template #prefix>
-               <!-- <el-icon><User /></el-icon> -->
+                <el-icon><User /></el-icon>
               </template>
             </el-input>
           </el-form-item>
 
-          <el-form-item>
+          <el-form-item prop="password">
             <el-input
               v-model="form.password"
               type="password"
@@ -63,10 +62,6 @@
             </el-button>
           </el-form-item>
         </el-form>
-
-        <div class="login-footer">
-          <p>Default credentials: <strong>admin / admin</strong></p>
-        </div>
       </div>
 
       <div class="features-grid">
@@ -86,6 +81,7 @@ import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import { User, Lock, TrendCharts, Wallet, ChatDotRound, Setting } from '@element-plus/icons-vue'
 import axios from 'axios'
+import type { FormInstance, FormRules } from 'element-plus'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
 
@@ -93,11 +89,23 @@ const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
 const rememberMe = ref(false)
+const formRef = ref<FormInstance>()
 
 const form = ref({
   username: '',
   password: ''
 })
+
+const rules: FormRules = {
+  username: [
+    { required: true, message: 'Please enter username or email', trigger: 'blur' },
+    { min: 2, max: 50, message: 'Length should be 2 to 50 characters', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: 'Please enter password', trigger: 'blur' },
+    { min: 4, max: 100, message: 'Length should be 4 to 100 characters', trigger: 'blur' }
+  ]
+}
 
 const features = ref([
   { icon: TrendCharts, text: 'Analytics Dashboard' },
@@ -107,26 +115,37 @@ const features = ref([
 ])
 
 const handleLogin = async () => {
-  loading.value = true
-  try {
-    const response = await axios.post(`${API_BASE_URL}/api/login`, {
-      username_or_email: form.value.username,
-      password: form.value.password
-    })
+  if (!formRef.value) return
 
-    if (response.data.success && response.data.token) {
-      userStore.login({ username: form.value.username, role: 'admin' }, response.data.token)
-      ElMessage.success('Login successful')
-      router.push('/')
-    } else {
-      ElMessage.error(response.data.error || 'Invalid credentials')
+  await formRef.value.validate(async (valid) => {
+    if (!valid) return
+
+    loading.value = true
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/login`, {
+        username_or_email: form.value.username,
+        password: form.value.password
+      })
+
+      const data = response.data
+      if (data.token) {
+        if (data.refresh_token) {
+          localStorage.setItem('refresh_token', data.refresh_token)
+        }
+        userStore.login(data.user || { username: form.value.username, role: 'admin' }, data.token)
+        ElMessage.success('Login successful')
+        router.push('/')
+      } else {
+        ElMessage.error(data.error || 'Login failed')
+      }
+    } catch (error: any) {
+      console.error('Login error:', error)
+      const errorMsg = error.response?.data?.error || 'Login failed'
+      ElMessage.error(errorMsg)
+    } finally {
+      loading.value = false
     }
-  } catch (error: any) {
-    console.error('Login error:', error)
-    ElMessage.error(error.response?.data?.error || 'Login failed')
-  } finally {
-    loading.value = false
-  }
+  })
 }
 </script>
 

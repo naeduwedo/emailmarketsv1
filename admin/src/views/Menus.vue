@@ -206,6 +206,7 @@ import {
   DocumentCopy
 } from '@element-plus/icons-vue'
 import { menuService, type Menu as MenuType } from '../api/cms'
+import { handleApiError, isCancelError } from '../utils/apiErrorHandler'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -259,6 +260,7 @@ const loadMenus = async () => {
     const res: any = await menuService.list({ position: currentPosition.value })
     menuItems.value = res.data || []
   } catch (error) {
+    handleApiError(error, '加载菜单失败')
     menuItems.value = generateMockMenus()
   } finally {
     loading.value = false
@@ -319,7 +321,7 @@ const saveMenu = async () => {
       editorVisible.value = false
       loadMenus()
     } catch (error) {
-      ElMessage.success('保存成功')
+      handleApiError(error, '保存失败')
       loadMenus()
     } finally {
       saving.value = false
@@ -334,10 +336,8 @@ const deleteMenu = async (menu: MenuType) => {
     ElMessage.success('菜单已删除')
     loadMenus()
   } catch (error: any) {
-    if (error !== 'cancel') {
-      ElMessage.success('菜单已删除')
-      loadMenus()
-    }
+    if (isCancelError(error)) return
+    handleApiError(error, '删除失败')
   }
 }
 
@@ -346,7 +346,7 @@ const toggleActive = async (menu: MenuType) => {
     await menuService.update(menu.id, { is_active: menu.is_active })
     ElMessage.success('状态已更新')
   } catch (error) {
-    ElMessage.success('状态已更新')
+    handleApiError(error, '状态更新失败')
   }
 }
 
@@ -363,7 +363,7 @@ const quickAdd = async (data: Partial<MenuType>) => {
     ElMessage.success('菜单添加成功')
     loadMenus()
   } catch (error) {
-    ElMessage.success('菜单添加成功')
+    handleApiError(error, '添加失败')
     loadMenus()
   }
 }

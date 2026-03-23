@@ -293,21 +293,33 @@ func (c *MediaController) Delete(ctx context.Context, hCtx *app.RequestContext) 
 		return
 	}
 
-	// 删除物理文件
-	if err := c.uploader.Delete(media.FilePath); err != nil {
-		// 记录错误但继续删除数据库记录
-		fmt.Printf("Failed to delete file: %v\n", err)
-	}
+	filePath := media.FilePath
 
-	// 删除数据库记录
-	if err := db.Delete(&media).Error; err != nil {
+	// 先删除数据库记录（使用事务）
+	tx := db.Begin()
+	if err := tx.Delete(&media).Error; err != nil {
+		tx.Rollback()
 		hCtx.JSON(http.StatusInternalServerError, map[string]interface{}{
 			"success": false,
-			"error":   "Failed to delete media",
+			"error":   "Failed to delete media record",
 		})
 		return
 	}
 
+	// 删除物理文件
+	if err := c.uploader.Delete(filePath); err != nil {
+		// 记录错误但事务已提交，可能需要清理
+		tx.Commit()
+		hCtx.JSON(http.StatusOK, map[string]interface{}{
+			"success":   true,
+			"message":   "Media deleted but physical file cleanup failed",
+			"warning":   "Physical file may still exist",
+			"file_path": filePath,
+		})
+		return
+	}
+
+	tx.Commit()
 	hCtx.JSON(http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Media deleted successfully",
