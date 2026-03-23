@@ -11,6 +11,7 @@ import (
 	controllers "github.com/clarkzhu2020/aidecms/app/Http/Controllers"
 	middleware "github.com/clarkzhu2020/aidecms/app/Http/Middleware"
 	"github.com/clarkzhu2020/aidecms/config"
+	"github.com/clarkzhu2020/aidecms/database/migrations"
 	"github.com/clarkzhu2020/aidecms/internal/app/adapters"
 	"github.com/clarkzhu2020/aidecms/internal/app/services"
 	"github.com/clarkzhu2020/aidecms/pkg/css"
@@ -34,6 +35,9 @@ func APIRoutes(app *framework.Application) {
 	// Mail
 	mailController, _ := controllers.NewMailController()
 	multiMailController, _ := controllers.NewMultiMailController()
+
+	// Operation Log
+	operationLogController := controllers.NewOperationLogController()
 
 	// CMS
 	mediaController := controllers.NewMediaController()
@@ -68,6 +72,15 @@ func APIRoutes(app *framework.Application) {
 	} else {
 		hlog.Warnf("[Init] CSS is disabled, customer service system will not be initialized")
 	}
+
+	// 初始化邮件订阅表
+	hlog.Infof("[Init] Migrating mail subscription tables...")
+	if err := migrations.MigrateMailSubscriptionTables(); err != nil {
+		hlog.Errorf("[Init] Failed to migrate mail subscription tables: %v", err)
+	} else {
+		hlog.Infof("[Init] Mail subscription tables migrated successfully")
+	}
+
 	mdService := services.NewMarketDataService(app.ClickHouse)
 	exController := controllers.NewExchangeController(mdService)
 
@@ -113,7 +126,16 @@ func APIRoutes(app *framework.Application) {
 			r.GET("/api/mail/test", adapters.HertzToFramework(mailController.TestConnection))
 			r.GET("/api/mail/config", adapters.HertzToFramework(mailController.GetMailConfig))
 			r.GET("/api/mail/validate", adapters.HertzToFramework(mailController.ValidateEmail))
-			r.POST("/api/subscribe", adapters.HertzToFramework(mailController.SendMail))
+			r.POST("/api/subscribe", adapters.HertzToFramework(mailController.Subscribe))
+			r.POST("/api/unsubscribe", adapters.HertzToFramework(mailController.Unsubscribe))
+			r.GET("/api/subscribe/confirm", adapters.HertzToFramework(mailController.ConfirmSubscription))
+		}
+
+		// Mail Admin (需要认证)
+		mailAdminGroup := r.Group("/api/admin/mail", middleware.JWTMiddleware(), middleware.AdminRequired())
+		{
+			mailAdminGroup.GET("/subscriptions", adapters.HertzToFramework(mailController.ListSubscriptions))
+			mailAdminGroup.DELETE("/subscriptions/:id", adapters.HertzToFramework(mailController.DeleteSubscription))
 		}
 
 		// Multi Mail (多服务器支持，推荐用于群发）
@@ -275,6 +297,12 @@ func APIRoutes(app *framework.Application) {
 			cmsGroup.DELETE("/comments/:id", adapters.HertzToFramework(commentController.Delete))
 			cmsGroup.POST("/comments/:id/approve", adapters.HertzToFramework(commentController.Approve))
 			cmsGroup.POST("/comments/:id/spam", adapters.HertzToFramework(commentController.MarkAsSpam))
+
+			// Operation Logs
+			cmsGroup.GET("/operation-logs", adapters.HertzToFramework(operationLogController.List))
+			cmsGroup.GET("/operation-logs/resource/:resource_type/:resource_id", adapters.HertzToFramework(operationLogController.GetByResourceID))
+			cmsGroup.GET("/operation-logs/user/:user_id", adapters.HertzToFramework(operationLogController.GetByUserID))
+			cmsGroup.DELETE("/operation-logs/cleanup", adapters.HertzToFramework(operationLogController.DeleteOldLogs))
 		}
 
 		// Web3

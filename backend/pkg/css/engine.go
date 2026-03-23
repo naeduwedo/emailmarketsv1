@@ -518,6 +518,24 @@ func (e *CSSEngine) GetStats(ctx context.Context) (map[string]interface{}, error
 	return stats, nil
 }
 
+// CleanupSession 清理会话相关资源（WebSocket断开时调用）
+func (e *CSSEngine) CleanupSession(ctx context.Context, sessionID string) error {
+	if e.convManager == nil {
+		return nil
+	}
+
+	hlog.CtxInfof(ctx, "[Engine] Cleaning up session: %s", sessionID)
+
+	// 更新会话状态为关闭
+	if err := e.convManager.CloseSession(ctx, sessionID); err != nil {
+		hlog.CtxErrorf(ctx, "[Engine] Failed to close session %s: %v", sessionID, err)
+		return err
+	}
+
+	hlog.CtxInfof(ctx, "[Engine] Session %s cleaned up successfully", sessionID)
+	return nil
+}
+
 func containsString(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr ||
 		len(s) > len(substr) && (s[:len(substr)] == substr ||

@@ -739,12 +739,13 @@ CREATE INDEX idx_redirects_from_url ON redirects(from_url);
 -- 7. 演示数据
 -- =====================================================
 
--- 插入演示用户 (密码: admin123)
+-- 插入演示用户 (密码: admin123456)
+-- bcrypt hash for "admin123456": $2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.
 INSERT INTO users (username, email, password, first_name, last_name, status) VALUES
-('admin', 'admin@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IQK1cK6C3X9b5r5G3Y5d5E5F5G5H5', 'Admin', 'User', 'active'),
-('editor', 'editor@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IQK1cK6C3X9b5r5G3Y5d5E5F5G5H5', 'Editor', 'User', 'active'),
-('test', 'test@example.com', '$2a$10$N9qo8uLOickgx2ZMRZoMye.IQK1cK6C3X9b5r5G3Y5d5E5F5G5H5', 'Test', 'User', 'active')
-ON CONFLICT (username) DO NOTHING;
+('admin', 'admin@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Admin', 'User', 'active'),
+('editor', 'editor@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Editor', 'User', 'active'),
+('test', 'test@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Test', 'User', 'active')
+ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password;
 
 -- 插入系统角色
 INSERT INTO roles (name, display_name, description, is_system) VALUES

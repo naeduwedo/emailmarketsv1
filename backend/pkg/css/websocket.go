@@ -263,8 +263,13 @@ func (m *WSManager) unregisterClient(client *WSClient) {
 	delete(m.clients, client)
 	m.mu.Unlock()
 
-	// 通知引擎客户端断开
-	// TODO: 通知引擎清理会话
+	// 通知引擎清理会话
+	if m.Engine != nil {
+		ctx := context.Background()
+		if err := m.Engine.CleanupSession(ctx, client.SessionID); err != nil {
+			hlog.Errorf("[WS] Failed to cleanup session %s: %v", client.SessionID, err)
+		}
+	}
 }
 
 // broadcastMessage 广播消息到所有客户端

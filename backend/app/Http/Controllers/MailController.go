@@ -5,15 +5,20 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/clarkzhu2020/aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/internal/app/services"
+	"github.com/clarkzhu2020/aidecms/pkg/database"
 	"github.com/clarkzhu2020/aidecms/pkg/mail"
 	"github.com/cloudwego/hertz/pkg/app"
 )
 
 // MailController 邮件控制器
 type MailController struct {
-	mailService *mail.MailService
+	mailService           *mail.MailService
+	subscriptionService   *services.MailSubscriptionService
 }
 
 // NewMailController 创建邮件控制器
@@ -24,7 +29,8 @@ func NewMailController() (*MailController, error) {
 	}
 
 	return &MailController{
-		mailService: mailService,
+		mailService:         mailService,
+		subscriptionService: services.NewMailSubscriptionService(),
 	}, nil
 }
 
@@ -383,13 +389,204 @@ func (c *MailController) Subscribe(ctx context.Context, hCtx *app.RequestContext
 		return
 	}
 
-	// 实际应用中，这里应该将邮箱保存到数据库
-	// 目前仅模拟成功响应
+	// 获取客户端IP和User-Agent
+	ipAddress := hCtx.ClientIP()
+	userAgent := string(hCtx.GetHeader("User-Agent"))
+
+	// 保存订阅到数据库
+	subscription, err := c.subscriptionService.Subscribe(ctx, req.Email, "website", ipAddress, userAgent)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to subscribe",
+			"message": err.Error(),
+		})
+		return
+	}
+
 	hCtx.JSON(200, map[string]interface{}{
 		"success": true,
 		"message": "Subscription successful",
 		"data": map[string]interface{}{
-			"email": req.Email,
+			"email":     subscription.Email,
+			"status":    subscription.Status,
+			"confirmed": subscription.Confirmed,
 		},
+	})
+}
+
+// Unsubscribe 取消订阅
+// @Summary 取消订阅
+// @Description 取消邮件订阅
+// @Tags Mail
+// @Accept json
+// @Produce json
+// @Param email body struct{Email string `json:"email" binding:"required,email"`} true "取消订阅邮箱"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/unsubscribe [post]
+func (c *MailController) Unsubscribe(ctx context.Context, hCtx *app.RequestContext) {
+	var req struct {
+		Email  string `json:"email" binding:"required,email"`
+		Reason string `json:"reason,omitempty"`
+	}
+
+	if err := hCtx.BindJSON(&req); err != nil {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "Invalid email address",
+		})
+		return
+	}
+
+	// 获取客户端IP
+	_ = hCtx.ClientIP()
+
+	reason := req.Reason
+	if reason == "" {
+		reason = "用户主动取消"
+	}
+
+	if err := c.subscriptionService.Unsubscribe(ctx, req.Email, reason); err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to unsubscribe",
+			"message": err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "Unsubscription successful",
+	})
+}
+
+// ConfirmSubscription 确认订阅
+// @Summary 确认订阅
+// @Description 确认邮件订阅
+// @Tags Mail
+// @Accept json
+// @Produce json
+// @Param email query string true "邮箱地址"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/subscribe/confirm [get]
+func (c *MailController) ConfirmSubscription(ctx context.Context, hCtx *app.RequestContext) {
+	email := hCtx.Query("email")
+	if email == "" {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "Missing email parameter",
+		})
+		return
+	}
+
+	if err := c.subscriptionService.Confirm(ctx, email); err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to confirm subscription",
+			"message": err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "Subscription confirmed successfully",
+		"data": map[string]interface{}{
+			"email": email,
+		},
+	})
+}
+
+// ListSubscriptions 获取订阅列表（管理员）
+// @Summary 获取订阅列表
+// @Description 管理员获取邮件订阅列表
+// @Tags Mail
+// @Accept json
+// @Produce json
+// @Param status query string false "订阅状态 active/unsubscribed"
+// @Param page query int false "页码" default(1)
+// @Param page_size query int false "每页数量" default(20)
+// @Success 200 {object} map[string]interface{}
+// @Router /api/admin/subscriptions [get]
+// @Security Bearer
+func (c *MailController) ListSubscriptions(ctx context.Context, hCtx *app.RequestContext) {
+	status := hCtx.Query("status")
+	page, _ := strconv.Atoi(hCtx.Query("page"))
+	pageSize, _ := strconv.Atoi(hCtx.Query("page_size"))
+
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	subscriptions, total, err := c.subscriptionService.List(ctx, status, page, pageSize)
+	if err != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to list subscriptions",
+			"message": err.Error(),
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"subscriptions": subscriptions,
+			"total":         total,
+			"page":          page,
+			"page_size":     pageSize,
+			"total_pages":   (total + int64(pageSize) - 1) / int64(pageSize),
+		},
+	})
+}
+
+// DeleteSubscription 删除订阅（管理员）
+// @Summary 删除订阅
+// @Description 管理员删除邮件订阅
+// @Tags Mail
+// @Accept json
+// @Produce json
+// @Param id path int true "订阅ID"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/admin/subscriptions/{id} [delete]
+// @Security Bearer
+func (c *MailController) DeleteSubscription(ctx context.Context, hCtx *app.RequestContext) {
+	idStr := hCtx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		hCtx.JSON(400, map[string]interface{}{
+			"success": false,
+			"error":   "Invalid subscription ID",
+		})
+		return
+	}
+
+	// 获取数据库连接
+	db := database.GetDB()
+	result := db.WithContext(ctx).Delete(&models.MailSubscription{}, id)
+	if result.Error != nil {
+		hCtx.JSON(500, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to delete subscription",
+			"message": result.Error.Error(),
+		})
+		return
+	}
+
+	if result.RowsAffected == 0 {
+		hCtx.JSON(404, map[string]interface{}{
+			"success": false,
+			"error":   "Subscription not found",
+		})
+		return
+	}
+
+	hCtx.JSON(200, map[string]interface{}{
+		"success": true,
+		"message": "Subscription deleted successfully",
 	})
 }

@@ -1,7 +1,7 @@
 package migrations
 
 import (
-	"aidecms/internal/app/models"
+	"github.com/clarkzhu2020/aidecms/internal/app/models"
 	"gorm.io/gorm"
 )
 

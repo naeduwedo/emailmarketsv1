@@ -560,18 +560,88 @@ CREATE INDEX idx_redirects_from_url ON redirects(from_url);
 CREATE INDEX idx_redirects_deleted_at ON redirects(deleted_at);
 
 -- =====================================================
+-- 7. 邮件订阅表
+-- =====================================================
+
+-- 邮件订阅表
+CREATE TABLE mail_subscriptions (
+    id BIGSERIAL PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    status VARCHAR(20) DEFAULT 'active',
+    source VARCHAR(50),
+    confirmed BOOLEAN DEFAULT FALSE,
+    confirmed_at TIMESTAMP,
+    ip_address VARCHAR(45),
+    user_agent VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_mail_subscriptions_email ON mail_subscriptions(email);
+CREATE INDEX idx_mail_subscriptions_status ON mail_subscriptions(status);
+
+-- 邮件订阅历史记录表
+CREATE TABLE mail_subscription_histories (
+    id BIGSERIAL PRIMARY KEY,
+    subscription_id BIGINT NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    old_status VARCHAR(20),
+    new_status VARCHAR(20),
+    ip_address VARCHAR(45),
+    user_agent VARCHAR(500),
+    reason VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_mail_subscription_histories_subscription_id ON mail_subscription_histories(subscription_id);
+
+-- =====================================================
+-- 8. 操作日志表
+-- =====================================================
+
+CREATE TABLE operation_logs (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT,
+    username VARCHAR(100),
+    module VARCHAR(50),
+    action VARCHAR(50),
+    resource_type VARCHAR(50),
+    resource_id VARCHAR(100),
+    description TEXT,
+    request_method VARCHAR(10),
+    request_path VARCHAR(500),
+    request_ip VARCHAR(45),
+    user_agent VARCHAR(500),
+    status_code INTEGER,
+    error_message TEXT,
+    old_value JSON,
+    new_value JSON,
+    duration INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_operation_logs_user_id ON operation_logs(user_id);
+CREATE INDEX idx_operation_logs_module ON operation_logs(module);
+CREATE INDEX idx_operation_logs_action ON operation_logs(action);
+CREATE INDEX idx_operation_logs_resource_id ON operation_logs(resource_id);
+CREATE INDEX idx_operation_logs_created_at ON operation_logs(created_at);
+
+-- =====================================================
 -- DATA
 -- =====================================================
 
--- Insert default admin user (password: admin123)
-INSERT INTO users (username, email, password, first_name, last_name, status) 
-VALUES ('admin', 'admin@example.com', '$2a$10$EixZaY2B0C.bLRi1QhlJZeCzJw6eK7.VTt8CZG9fUQvVdYfQlVm8e', 'Admin', 'User', 'active');
+-- Insert demo users (password for all: admin123456)
+-- bcrypt hash for "admin123456": $2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.
+INSERT INTO users (username, email, password, first_name, last_name, status)
+VALUES
+    ('admin', 'admin@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Admin', 'User', 'active'),
+    ('editor', 'editor@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Editor', 'User', 'active'),
+    ('test', 'test@example.com', '$2a$10$IJb5rVl/0ZJgr.v7AVNQPei8HsAXDj7MgMPrPHcxCjJZqEYREn5g.', 'Test', 'User', 'active')
+ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password;
 
 -- Insert default roles
-INSERT INTO roles (name, display_name, description, is_system) VALUES 
+INSERT INTO roles (name, display_name, description, is_system) VALUES
 ('admin', 'Administrator', 'System administrator with full access', TRUE),
 ('editor', 'Editor', 'Content editor with publishing permissions', FALSE),
-('user', 'User', 'Regular user with basic access', FALSE);
+('user', 'User', 'Regular user with basic access', FALSE)
+ON CONFLICT (name) DO NOTHING;
 
 -- Insert default permissions
 INSERT INTO permissions (name, display_name, description, resource, action, is_system) VALUES 
@@ -584,11 +654,24 @@ INSERT INTO permissions (name, display_name, description, resource, action, is_s
 ('manage_users', 'Manage Users', 'Manage system users', 'users', 'manage', FALSE),
 ('manage_settings', 'Manage Settings', 'Manage system settings', 'settings', 'manage', FALSE);
 
--- Assign admin role to admin user
-INSERT INTO user_roles (user_id, role_id) VALUES (1, 1);
+-- Assign roles to users
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.username = 'admin' AND r.name = 'admin'
+ON CONFLICT DO NOTHING;
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.id, r.id FROM users u, roles r WHERE u.username = 'editor' AND r.name = 'editor'
+ON CONFLICT DO NOTHING;
 
 -- Assign permissions to admin role
-INSERT INTO role_permissions (role_id, permission_id) VALUES (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8);
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'admin'
+ON CONFLICT DO NOTHING;
+
+-- Assign permissions to editor role
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r, permissions p
+WHERE r.name = 'editor' AND p.name IN ('posts.create', 'posts.read', 'posts.update', 'media.upload', 'media.read')
+ON CONFLICT DO NOTHING;
 
 -- Insert default categories
 INSERT INTO categories (name, slug, description, sort) VALUES 
@@ -649,3 +732,35 @@ INSERT INTO kb_documents (id, title, category, tags, content, status) VALUES
 ('doc-002', '快速开始指南', '教程', '教程,入门', '要开始使用AideCMS，请先完成注册和登录，然后您可以创建文章、上传媒体文件。', 'ready'),
 ('doc-003', '常见问题解答', 'FAQ', 'FAQ,问题', 'Q: 如何重置密码？ A: 在登录页面点击"忘记密码"即可重置。', 'ready')
 ON CONFLICT (id) DO NOTHING;
+
+-- Insert demo CSS sessions
+INSERT INTO css_sessions (id, user_id, channel, status, message_count, last_active_at)
+VALUES
+    ('session-001', 3, 'web', 'active', 2, CURRENT_TIMESTAMP),
+    ('session-002', NULL, 'web', 'closed', 4, CURRENT_TIMESTAMP - INTERVAL '1 day')
+ON CONFLICT (id) DO NOTHING;
+
+-- Insert demo CSS messages
+INSERT INTO css_messages (id, session_id, role, content, created_at) VALUES
+    ('msg-001', 'session-001', 'user', '你好，我想咨询一下产品功能', CURRENT_TIMESTAMP),
+    ('msg-002', 'session-001', 'assistant', '您好！很高兴为您服务。请问有什么可以帮助您的？', CURRENT_TIMESTAMP + INTERVAL '1 minute'),
+    ('msg-003', 'session-002', 'user', '如何上传文件？', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+    ('msg-004', 'session-002', 'assistant', '您可以在媒体管理页面点击上传按钮来上传文件。', CURRENT_TIMESTAMP - INTERVAL '1 day' + INTERVAL '1 minute'),
+    ('msg-005', 'session-002', 'user', '支持哪些格式？', CURRENT_TIMESTAMP - INTERVAL '1 day' + INTERVAL '2 minutes'),
+    ('msg-006', 'session-002', 'assistant', '我们支持图片、视频、音频、PDF等多种格式。', CURRENT_TIMESTAMP - INTERVAL '1 day' + INTERVAL '3 minutes')
+ON CONFLICT (id) DO NOTHING;
+
+-- Insert demo mail subscriptions
+INSERT INTO mail_subscriptions (email, status, source, confirmed) VALUES
+    ('subscriber@example.com', 'active', 'website', TRUE),
+    ('newsletter@example.com', 'active', 'newsletter', TRUE),
+    ('user@example.com', 'active', 'website', FALSE)
+ON CONFLICT (email) DO NOTHING;
+
+-- Insert demo operation logs
+INSERT INTO operation_logs (user_id, username, module, action, resource_type, resource_id, description, request_method, request_path, status_code, created_at) VALUES
+    (1, 'admin', 'auth', 'login', 'user', '1', 'User login', 'POST', '/api/login', 200, CURRENT_TIMESTAMP),
+    (1, 'admin', 'posts', 'create', 'post', '1', 'Created post', 'POST', '/api/cms/posts', 201, CURRENT_TIMESTAMP),
+    (1, 'admin', 'posts', 'publish', 'post', '1', 'Published post', 'POST', '/api/cms/posts/1/publish', 200, CURRENT_TIMESTAMP - INTERVAL '1 hour'),
+    (2, 'editor', 'posts', 'update', 'post', '2', 'Updated post', 'PUT', '/api/cms/posts/2', 200, CURRENT_TIMESTAMP - INTERVAL '2 hours')
+ON CONFLICT DO NOTHING;
