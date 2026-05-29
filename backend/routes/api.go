@@ -35,6 +35,7 @@ func APIRoutes(app *framework.Application) {
 	// Mail
 	mailController, _ := controllers.NewMailController()
 	multiMailController, _ := controllers.NewMultiMailController()
+	emailMarketingController := controllers.NewEmailMarketingController(nil)
 
 	// Operation Log
 	operationLogController := controllers.NewOperationLogController()
@@ -131,11 +132,32 @@ func APIRoutes(app *framework.Application) {
 			r.GET("/api/subscribe/confirm", adapters.HertzToFramework(mailController.ConfirmSubscription))
 		}
 
+		// Public email marketing feedback endpoints.
+		r.GET("/api/marketing/open/:token", adapters.HertzToFramework(emailMarketingController.TrackOpen))
+		r.GET("/api/marketing/click/:token", adapters.HertzToFramework(emailMarketingController.TrackClick))
+		r.GET("/api/marketing/unsubscribe/:token", adapters.HertzToFramework(emailMarketingController.UnsubscribeByToken))
+		r.GET("/api/marketing/download/:filename", adapters.HertzToFramework(emailMarketingController.DownloadLeadsCSV))
+		r.POST("/api/marketing/feedback", adapters.HertzToFramework(emailMarketingController.Feedback))
+
 		// Mail Admin (需要认证)
 		mailAdminGroup := r.Group("/api/admin/mail", middleware.JWTMiddleware(), middleware.AdminRequired())
 		{
 			mailAdminGroup.GET("/subscriptions", adapters.HertzToFramework(mailController.ListSubscriptions))
 			mailAdminGroup.DELETE("/subscriptions/:id", adapters.HertzToFramework(mailController.DeleteSubscription))
+		}
+
+		marketingGroup := r.Group("/api/admin/marketing", middleware.JWTMiddleware(), middleware.AdminRequired())
+		{
+			marketingGroup.GET("/leads", adapters.HertzToFramework(emailMarketingController.ListLeads))
+			marketingGroup.POST("/leads/discover", adapters.HertzToFramework(emailMarketingController.DiscoverLeads))
+			marketingGroup.POST("/leads/discover/start", adapters.HertzToFramework(emailMarketingController.StartDiscoverLeads))
+			marketingGroup.GET("/leads/discover/:jobId", adapters.HertzToFramework(emailMarketingController.DiscoverLeadsStatus))
+			marketingGroup.POST("/leads/import", adapters.HertzToFramework(emailMarketingController.ImportLeads))
+			marketingGroup.POST("/leads/consent", adapters.HertzToFramework(emailMarketingController.UpdateLeadConsent))
+			marketingGroup.GET("/campaigns", adapters.HertzToFramework(emailMarketingController.ListCampaigns))
+			marketingGroup.POST("/campaigns", adapters.HertzToFramework(emailMarketingController.CreateCampaign))
+			marketingGroup.POST("/campaigns/:id/send", adapters.HertzToFramework(emailMarketingController.SendCampaign))
+			marketingGroup.GET("/campaigns/:id/stats", adapters.HertzToFramework(emailMarketingController.CampaignStats))
 		}
 
 		// Multi Mail (多服务器支持，推荐用于群发）

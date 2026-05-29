@@ -1,13 +1,20 @@
 import axios from 'axios'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
+import { API_BASE_URL } from '@/config/api'
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: 180000,
   headers: {
     'Content-Type': 'application/json'
   }
+})
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('auth_token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
 })
 
 api.interceptors.response.use(
@@ -110,6 +117,31 @@ export interface ApiResponse<T> {
   message?: string
 }
 
+export interface MarketingLead {
+  id: number
+  email: string
+  name: string
+  company: string
+  source: string
+  source_url: string
+  tags: string
+  consent_status: 'unknown' | 'opted_in' | 'unsubscribed' | 'bounced'
+  quality_score: number
+  updated_at: string
+}
+
+export interface MarketingCampaign {
+  id: number
+  name: string
+  subject: string
+  preview_text: string
+  body_text: string
+  body_html: string
+  status: string
+  target_tags: string
+  created_at: string
+}
+
 export interface MenuResponse {
   success: boolean
   data: Menu[]
@@ -182,6 +214,56 @@ const searchService = {
   }
 }
 
+export interface LeadDiscoveryProgress {
+  status: 'running' | 'completed' | 'failed'
+  progress: number
+  pages_scanned: number
+  pages_queued: number
+  found_count: number
+  limit: number
+  max_pages: number
+  worker_count: number
+  current_url: string
+  current_depth?: number
+  csv_path?: string
+  csv_url?: string
+  error?: string
+  leads?: MarketingLead[]
+}
+
+const emailMarketingService = {
+  listLeads: (params?: { status?: string; q?: string; page?: number; page_size?: number }) => {
+    return api.get<ApiResponse<{ leads: MarketingLead[]; total: number; page: number; page_size: number }>>('/api/admin/marketing/leads', { params })
+  },
+  discoverLeads: (data: { seed_urls: string[]; tags?: string; limit?: number }) => {
+    return api.post<ApiResponse<MarketingLead[]>>('/api/admin/marketing/leads/discover', data, { timeout: 180000 })
+  },
+  startLeadDiscovery: (data: { seed_urls: string[]; tags?: string; limit?: number }) => {
+    return api.post<ApiResponse<{ job_id: string; progress: LeadDiscoveryProgress }>>('/api/admin/marketing/leads/discover/start', data, { timeout: 180000 })
+  },
+  leadDiscoveryStatus: (jobId: string) => {
+    return api.get<ApiResponse<LeadDiscoveryProgress>>(`/api/admin/marketing/leads/discover/${jobId}`, { timeout: 30000 })
+  },
+  importLeads: (leads: Partial<MarketingLead>[]) => {
+    return api.post<ApiResponse<MarketingLead[]>>('/api/admin/marketing/leads/import', { leads })
+  },
+  updateConsent: (email: string, status: string) => {
+    return api.post<ApiResponse<void>>('/api/admin/marketing/leads/consent', { email, status })
+  },
+  listCampaigns: () => {
+    return api.get<ApiResponse<MarketingCampaign[]>>('/api/admin/marketing/campaigns')
+  },
+  createCampaign: (data: Partial<MarketingCampaign>) => {
+    return api.post<ApiResponse<MarketingCampaign>>('/api/admin/marketing/campaigns', data)
+  },
+  sendCampaign: (id: number, data?: { base_url?: string; limit?: number }) => {
+    return api.post<ApiResponse<{ total: number; sent: number; skipped: number; failed: number }>>(`/api/admin/marketing/campaigns/${id}/send`, data || {})
+  },
+  campaignStats: (id: number) => {
+    return api.get<ApiResponse<Record<string, number>>>(`/api/admin/marketing/campaigns/${id}/stats`)
+  }
+}
+
 export {
   api,
   postService,
@@ -190,7 +272,8 @@ export {
   commentService,
   menuService,
   userService,
-  searchService
+  searchService,
+  emailMarketingService
 }
 
 export default api

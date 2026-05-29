@@ -5,12 +5,10 @@ WORKDIR /app
 # Install dependencies
 COPY package.json pnpm-lock.yaml ./
 RUN npm install -g pnpm
+RUN pnpm install --ignore-scripts
 
 # Copy source
 COPY . .
-
-# Install dependencies without shamefully-hoist
-RUN pnpm install --ignore-scripts
 
 # Build - force reinstall vite to ensure bin is linked
 RUN pnpm rebuild vite && pnpm run build

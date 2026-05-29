@@ -26,6 +26,7 @@
           <router-link to="/" @click="mobileMenuOpen = false">{{ $t('nav.home') }}</router-link>
           <router-link to="/blog" @click="mobileMenuOpen = false">博客</router-link>
           <router-link to="/features" @click="mobileMenuOpen = false">{{ $t('nav.features') }}</router-link>
+          <router-link to="/email-marketing" @click="mobileMenuOpen = false">邮件营销</router-link>
           <router-link to="/docs" @click="mobileMenuOpen = false">{{ $t('nav.docs') }}</router-link>
           <router-link to="/customer-service-demo" @click="mobileMenuOpen = false" class="customer-service-link">
             💬 {{ $t('nav.customerService') }}

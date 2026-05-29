@@ -1,7 +1,7 @@
 services:
   # Database Service (PostgreSQL)
   pgsql:
-    image: postgres:18-alpine
+    image: postgres:16-alpine
     container_name: aidecms-pgsql
     restart: always
     environment:
@@ -13,6 +13,11 @@ services:
       - ./backend/database_postgre.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aidecms -d aidecms"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     networks:
       - aidecms-network
 
@@ -93,9 +98,12 @@ services:
     ports:
       - "8888:8888"
     depends_on:
-      - pgsql
-      - redis
-      - clickhouse
+      pgsql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      clickhouse:
+        condition: service_started
     networks:
       - aidecms-network
 

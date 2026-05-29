@@ -8,23 +8,23 @@ import (
 	"gorm.io/gorm"
 )
 
-// CreateCoinbaseTables 创建Coinbase相关数据表
+// CreateCoinbaseTables 鍒涘缓Coinbase鐩稿叧鏁版嵁琛?
 func CreateCoinbaseTables(db *gorm.DB) error {
 	log.Println("Creating Coinbase tables...")
 
-	// 创建coinbase_payment_links表
+	// 鍒涘缓coinbase_payment_links琛?
 	if err := db.AutoMigrate(&models.CoinbasePaymentLink{}); err != nil {
 		return err
 	}
 	log.Println("Table coinbase_payment_links created/updated")
 
-	// 创建coinbase_orders表
+	// 鍒涘缓coinbase_orders琛?
 	if err := db.AutoMigrate(&models.CoinbaseOrder{}); err != nil {
 		return err
 	}
 	log.Println("Table coinbase_orders created/updated")
 
-	// 创建coinbase_webhooks表
+	// 鍒涘缓coinbase_webhooks琛?
 	if err := db.AutoMigrate(&models.CoinbaseWebhook{}); err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func CreateCoinbaseTables(db *gorm.DB) error {
 }
 
 func main() {
-	// 初始化数据库连接
+	// 鍒濆鍖栨暟鎹簱杩炴帴
 	dbConfig := &database.Config{
 		Driver:   "sqlite",
 		Database: "database/data.db",
@@ -48,10 +48,10 @@ func main() {
 	}
 	defer db.Close()
 
-	// 获取GORM实例
-	gormDB := db.GetDB()
+	// 鑾峰彇GORM瀹炰緥
+	gormDB := db.DB
 
-	// 创建Coinbase表
+	// 鍒涘缓Coinbase琛?
 	if err := CreateCoinbaseTables(gormDB); err != nil {
 		log.Fatalf("Failed to create Coinbase tables: %v", err)
 	}

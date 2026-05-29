@@ -1,0 +1,16 @@
+.git
+.gitignore
+Dockerfile
+*.md
+storage/
+public/
+data.db
+database/data.db
+storage/database/data.db
+test/integration/storage/
+tmp/
+dist/
+node_modules/
+*.log
+*.bat
+*.ps1

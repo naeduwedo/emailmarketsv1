@@ -1,0 +1,13 @@
+.git
+.gitignore
+Dockerfile
+.env
+.env.*
+!.env.example
+dist/
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+*.local
+*.md
+email-marketing-preview.png

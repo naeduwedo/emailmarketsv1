@@ -5,6 +5,7 @@
  */
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { apiPath, wsPath } from '@/config/api'
 
 // 类型定义
 export interface CSSMessage {
@@ -69,8 +70,8 @@ export interface CSSEngineStats {
 export function useCustomerService(config: CSSConfig = {}) {
   // 默认配置
   const defaultConfig: CSSConfig = {
-    wsUrl: 'ws://localhost:8888/api/css/ws',
-    httpUrl: 'http://localhost:8888/api/css',
+    wsUrl: wsPath('/api/css/ws'),
+    httpUrl: apiPath('/api/css'),
     sessionId: generateSessionId(),
     channel: 'web',
     autoReconnect: true,
@@ -449,8 +450,8 @@ export class CustomerService {
 
   constructor(config: CSSConfig = {}) {
     this.config = {
-      wsUrl: 'ws://localhost:8888/api/css/ws',
-      httpUrl: 'http://localhost:8888/api/css',
+      wsUrl: wsPath('/api/css/ws'),
+      httpUrl: apiPath('/api/css'),
       sessionId: `sess_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
       channel: 'web',
       autoReconnect: true,

@@ -5,8 +5,16 @@ import (
 	"github.com/clarkzhu2020/aidecms/pkg/database"
 )
 
-// CreateMailSubscriptionTables 创建邮件订阅相关表
+// CreateMailSubscriptionTables creates mail subscription and email marketing tables.
 func CreateMailSubscriptionTables(db *database.Database) error {
+	if err := db.DB.AutoMigrate(
+		&models.MarketingLead{},
+		&models.MarketingCampaign{},
+		&models.MarketingEmailEvent{},
+	); err != nil {
+		return err
+	}
+
 	return db.DB.AutoMigrate(
 		&models.MailSubscription{},
 		&models.MailSubscriptionHistory{},
@@ -14,7 +22,7 @@ func CreateMailSubscriptionTables(db *database.Database) error {
 	)
 }
 
-// MigrateMailSubscriptionTables 迁移邮件订阅表（供框架调用）
+// MigrateMailSubscriptionTables migrates mail subscription tables for framework boot.
 func MigrateMailSubscriptionTables() error {
 	db := database.GetDB()
 	if db == nil {

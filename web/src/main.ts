@@ -14,6 +14,7 @@ import PostDetail from './views/PostDetail.vue'
 import Category from './views/Category.vue'
 import Tag from './views/Tag.vue'
 import Search from './views/Search.vue'
+import EmailMarketing from './views/EmailMarketing.vue'
 import i18n from './locales'
 
 const routes = [
@@ -29,6 +30,7 @@ const routes = [
   { path: '/category/:slug', component: Category },
   { path: '/tag/:slug', component: Tag },
   { path: '/search', component: Search },
+  { path: '/email-marketing', component: EmailMarketing },
 ]
 
 const router = createRouter({

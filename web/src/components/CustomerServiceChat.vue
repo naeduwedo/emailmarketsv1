@@ -174,6 +174,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useUserStore } from '@/stores/user'
+import { apiPath, wsPath } from '@/config/api'
 
 const userStore = useUserStore()
 
@@ -231,7 +232,7 @@ function generateSessionId(): string {
 
 // 连接WebSocket
 function connectWebSocket() {
-  const wsUrl = `ws://localhost:8888/api/css/ws?session_id=${sessionId.value}&channel=web`
+  const wsUrl = wsPath(`/api/css/ws?session_id=${sessionId.value}&channel=web`)
 
   ws = new WebSocket(wsUrl)
 
@@ -360,7 +361,7 @@ function sendMessage() {
 // 通过HTTP API发送
 async function sendViaHTTP(question: string) {
   try {
-    const response = await fetch('http://localhost:8888/api/css/question', {
+    const response = await fetch(apiPath('/api/css/question'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -507,7 +508,7 @@ async function loadHistoryList() {
 // 加载历史会话
 async function loadHistory(sessionId: string) {
   try {
-    const response = await fetch(`http://localhost:8888/api/css/history/${sessionId}`)
+    const response = await fetch(apiPath(`/api/css/history/${sessionId}`))
     const result = await response.json()
 
     if (result.success) {
@@ -536,7 +537,7 @@ function closeChat() {
   }
 
   // 关闭会话
-  fetch(`http://localhost:8888/api/css/session/${sessionId.value}/close`, {
+  fetch(apiPath(`/api/css/session/${sessionId.value}/close`), {
     method: 'POST'
   })
 

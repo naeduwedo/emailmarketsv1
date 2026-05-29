@@ -29,7 +29,7 @@ const getEnvVar = (key: string, defaultValue: any): any => {
 };
 
 export const envConfig: EnvConfig = {
-    API_BASE_URL: getEnvVar('VITE_API_BASE_URL', 'http://localhost:8888/api'),
+    API_BASE_URL: getEnvVar('VITE_API_BASE_URL', import.meta.env.PROD ? '' : 'http://localhost:8888/api'),
     APP_TITLE: getEnvVar('VITE_APP_TITLE', 'AideCMS Web'),
     I18N_LOCALE: getEnvVar('VITE_I18N_LOCALE', 'en'),
     I18N_FALLBACK_LOCALE: getEnvVar('VITE_I18N_FALLBACK_LOCALE', 'en'),

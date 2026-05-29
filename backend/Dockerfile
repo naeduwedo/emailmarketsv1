@@ -2,6 +2,10 @@ FROM golang:1.24 AS builder
 
 WORKDIR /app
 
+# Make dependency downloads more tolerant of regional or transient proxy issues.
+ARG GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
+
 # Install dependencies
 COPY go.mod go.sum ./
 RUN go mod download

@@ -206,7 +206,7 @@ import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { postService, categoryService, tagService, type Post, type Category, type Tag } from '../api/cms'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888'
+import { API_BASE_URL } from '@/config/api'
 const router = useRouter()
 
 const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
